@@ -221,6 +221,12 @@ export async function handleInquiry(req: Request, res: Response) {
 
   const ip = clientIp(req);
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim() || "";
+  if (!secret && process.env.NODE_ENV === "production") {
+    // Fail closed: a lost secret must not silently turn bot verification off.
+    console.error("[inquiry] TURNSTILE_SECRET_KEY is not set in production. Refusing submissions.");
+    res.status(503).json({ success: false, error: "This form is temporarily unavailable. Please try again later." });
+    return;
+  }
   if (!secret) {
     if (!loggedMissingTurnstileSecret) {
       loggedMissingTurnstileSecret = true;

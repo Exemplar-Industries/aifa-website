@@ -196,6 +196,23 @@ describe("POST /api/inquiry", () => {
     warn.mockRestore();
   });
 
+  it("fails closed in production when the Turnstile secret is unset", async () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const result = await post(validBody({ turnstileToken: "" }));
+      expect(result.status).toBe(503);
+      expect(result.json?.success).toBe(false);
+      expect(outbound).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previousNodeEnv;
+    }
+  });
+
   it("verifies the Turnstile token when the secret is set", async () => {
     process.env.TURNSTILE_SECRET_KEY = "test-turnstile-secret";
     outbound.mockImplementation(async (url: string) => {
