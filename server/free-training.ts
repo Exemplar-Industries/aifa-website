@@ -25,12 +25,10 @@ export function resetFreeTrainingRateLimits() {
   lastPrunedAt = 0;
 }
 
+// Express resolves req.ip using the "trust proxy" setting (1 hop on Railway), so this
+// is the address the platform proxy saw. Never read the leftmost X-Forwarded-For value
+// here: a caller can put anything there to dodge the per-IP limit.
 function clientIp(req: Request): string {
-  const forwarded = req.headers["x-forwarded-for"];
-  const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-  if (typeof raw === "string" && raw.trim()) {
-    return raw.split(",")[0]!.trim();
-  }
   return req.ip || req.socket.remoteAddress || "unknown";
 }
 
@@ -223,6 +221,12 @@ export async function handleFreeTraining(req: Request, res: Response) {
 
   const ip = clientIp(req);
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim() || "";
+  if (!secret && process.env.NODE_ENV === "production") {
+    // Fail closed: a lost secret must not silently turn bot verification off.
+    console.error("[free-training] TURNSTILE_SECRET_KEY is not set in production. Refusing submissions.");
+    res.status(503).json({ success: false, error: "This form is temporarily unavailable. Please try again later." });
+    return;
+  }
   if (!secret) {
     if (!loggedMissingTurnstileSecret) {
       loggedMissingTurnstileSecret = true;

@@ -273,3 +273,52 @@ describe("endpoint auth when CRM and Railway keys are configured", () => {
     expect(result.json?.eligible).not.toBe(true);
   });
 });
+
+describe("archive passcode sign-in limits", () => {
+  it("locks an IP out after 8 wrong passcodes, even for the right passcode, and sets Retry-After", async () => {
+    const ctx = await boot({ AIFA_ARCHIVE_PASSCODE: PASSCODE, AIFA_ARCHIVE_SESSION_SECRET: SESSION_SECRET });
+    try {
+      for (let i = 0; i < 8; i += 1) {
+        const wrong = await postJson(ctx.base, "/api/archive/unlock", { passcode: `wrong-${i}` });
+        expect(wrong.status).toBe(401);
+      }
+      const locked = await postJson(ctx.base, "/api/archive/unlock", { passcode: "wrong-again" });
+      expect(locked.status).toBe(429);
+      expect(Number(locked.response.headers.get("retry-after"))).toBeGreaterThan(0);
+      const lockedRight = await postJson(ctx.base, "/api/archive/unlock", { passcode: PASSCODE });
+      expect(lockedRight.status).toBe(429);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  it("still accepts the right passcode after a few wrong tries and clears the count", async () => {
+    const ctx = await boot({ AIFA_ARCHIVE_PASSCODE: PASSCODE, AIFA_ARCHIVE_SESSION_SECRET: SESSION_SECRET });
+    try {
+      for (let i = 0; i < 5; i += 1) {
+        expect((await postJson(ctx.base, "/api/archive/unlock", { passcode: "nope" })).status).toBe(401);
+      }
+      const ok = await postJson(ctx.base, "/api/archive/unlock", { passcode: PASSCODE });
+      expect(ok.status).toBe(200);
+      expect(ok.json).toEqual({ authorized: true });
+      for (let i = 0; i < 7; i += 1) {
+        expect((await postJson(ctx.base, "/api/archive/unlock", { passcode: "nope" })).status).toBe(401);
+      }
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  it("refuses to sign anyone in when no dedicated session secret is set (no fallback to the passcode or Stripe secret)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const ctx = await boot({ AIFA_ARCHIVE_PASSCODE: PASSCODE, STRIPE_WEBHOOK_SECRET: "whsec_test" });
+    try {
+      const result = await postJson(ctx.base, "/api/archive/unlock", { passcode: PASSCODE });
+      expect(result.status).toBe(503);
+      expect(result.response.headers.get("set-cookie")).toBeNull();
+    } finally {
+      error.mockRestore();
+      await ctx.close();
+    }
+  });
+});

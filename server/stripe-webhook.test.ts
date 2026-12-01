@@ -127,7 +127,7 @@ describe("POST /api/stripe-webhook", () => {
     });
   }
 
-  async function postSigned(base: string, payload: string, secret = WEBHOOK_SECRET, timestamp = "1700000000") {
+  async function postSigned(base: string, payload: string, secret = WEBHOOK_SECRET, timestamp = String(Math.floor(Date.now() / 1000))) {
     const response = await fetch(`${base}/api/stripe-webhook`, {
       method: "POST",
       headers: {
@@ -154,6 +154,23 @@ describe("POST /api/stripe-webhook", () => {
       const result = await readJson(response);
       expect(result.status).toBe(400);
       expect(result.json).toEqual({ error: "Signature verification failed" });
+      expect(ctx.axios.post).not.toHaveBeenCalled();
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  it("rejects a correctly signed request whose timestamp is outside the tolerance (replay)", async () => {
+    const ctx = await boot(baseEnv);
+    try {
+      const payload = completedSessionPayload();
+      const stale = String(Math.floor(Date.now() / 1000) - 3600);
+      const old = await postSigned(ctx.base, payload, WEBHOOK_SECRET, stale);
+      expect(old.status).toBe(400);
+      expect(old.json).toEqual({ error: "Signature timestamp outside tolerance" });
+      const future = String(Math.floor(Date.now() / 1000) + 3600);
+      const ahead = await postSigned(ctx.base, payload, WEBHOOK_SECRET, future);
+      expect(ahead.status).toBe(400);
       expect(ctx.axios.post).not.toHaveBeenCalled();
     } finally {
       await ctx.close();

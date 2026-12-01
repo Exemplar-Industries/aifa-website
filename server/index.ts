@@ -14,6 +14,7 @@ const __dirname = path.dirname(__filename);
 // ─── STRIPE CONFIG ───────────────────────────────────────────────────────────
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || "";
 const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET || "";
+const STRIPE_WEBHOOK_TOLERANCE_SECONDS = 300;
 // Retain only during a controlled signing-secret overlap. Remove after Stripe's
 // previous-secret grace period and after webhook delivery has been verified.
 const STRIPE_WEBHOOK_SECRET_PREVIOUS = process.env.STRIPE_WEBHOOK_SECRET_PREVIOUS || "";
@@ -26,7 +27,10 @@ const AIFA_SUPABASE_URL = process.env.AIFA_SUPABASE_URL || "";
 const AIFA_SUPABASE_ANON_KEY = process.env.AIFA_SUPABASE_ANON_KEY || "";
 const AIFA_SUPABASE_SERVICE_ROLE_KEY = process.env.AIFA_SUPABASE_SERVICE_ROLE_KEY || "";
 const AIFA_ARCHIVE_PASSCODE = process.env.AIFA_ARCHIVE_PASSCODE || "";
-const AIFA_ARCHIVE_SESSION_SECRET = process.env.AIFA_ARCHIVE_SESSION_SECRET || STRIPE_WEBHOOK_SECRET || AIFA_ARCHIVE_PASSCODE;
+// Dedicated signing secret for archive sessions. It must not fall back to the Stripe
+// webhook secret or the passcode: a stolen cookie would then allow offline guessing of
+// either one. If it is unset, archive sign-in is disabled (fail closed).
+const AIFA_ARCHIVE_SESSION_SECRET = process.env.AIFA_ARCHIVE_SESSION_SECRET || "";
 const AIFA_ARCHIVE_COOKIE = "aifa_archive_access";
 const AIFA_ARCHIVE_SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 14;
 const AIFA_ARCHIVE_MEDIA = new Map([
@@ -56,6 +60,35 @@ function parseCookies(header: string | undefined): Record<string, string> {
 
 function archiveSessionSignature(expiresAt: number): string {
   return crypto.createHmac("sha256", AIFA_ARCHIVE_SESSION_SECRET).update(`archive:${expiresAt}`).digest("hex");
+}
+
+// ── Archive passcode attempt limits ─────────────────────────────────────────
+// In-memory, per client IP (req.ip honors trust proxy). 8 wrong guesses lock that IP out
+// for 15 minutes. Correct passcodes never count against the limit.
+const ARCHIVE_UNLOCK_MAX_FAILURES = 8;
+const ARCHIVE_UNLOCK_WINDOW_MS = 15 * 60 * 1000;
+const archiveUnlockFailures = new Map<string, { count: number; resetAt: number }>();
+
+function archiveUnlockLockSeconds(key: string, now = Date.now()): number {
+  archiveUnlockFailures.forEach((v, k) => {
+    if (v.resetAt <= now) archiveUnlockFailures.delete(k);
+  });
+  const entry = archiveUnlockFailures.get(key);
+  if (!entry || entry.count < ARCHIVE_UNLOCK_MAX_FAILURES) return 0;
+  return Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+}
+
+function recordArchiveUnlockFailure(key: string, now = Date.now()) {
+  const entry = archiveUnlockFailures.get(key);
+  if (!entry || entry.resetAt <= now) {
+    archiveUnlockFailures.set(key, { count: 1, resetAt: now + ARCHIVE_UNLOCK_WINDOW_MS });
+  } else {
+    entry.count += 1;
+  }
+}
+
+function clearArchiveUnlockFailures(key: string) {
+  archiveUnlockFailures.delete(key);
 }
 
 function createArchiveSession(): string {
@@ -595,10 +628,24 @@ export function createApp() {
   // internal passcode entry. Video bytes are proxied through this same session;
   // no Camera Motion MP4 paths or storage credentials are exposed in the client.
   app.post("/api/archive/unlock", (req, res) => {
+    if (!AIFA_ARCHIVE_SESSION_SECRET) {
+      console.error("[archive] AIFA_ARCHIVE_SESSION_SECRET is not set. Archive sign-in is disabled.");
+      res.status(503).json({ error: "Archive sign-in is not configured." });
+      return;
+    }
+    const attemptKey = req.ip || req.socket.remoteAddress || "unknown";
+    const lockedForSeconds = archiveUnlockLockSeconds(attemptKey);
+    if (lockedForSeconds > 0) {
+      res.setHeader("Retry-After", String(lockedForSeconds));
+      res.status(429).json({ error: "Too many incorrect attempts. Please try again later." });
+      return;
+    }
     if (!matchesArchivePasscode(req.body?.passcode)) {
+      recordArchiveUnlockFailure(attemptKey);
       res.status(401).json({ error: "Incorrect passcode." });
       return;
     }
+    clearArchiveUnlockFailures(attemptKey);
     res.setHeader("Set-Cookie", `${AIFA_ARCHIVE_COOKIE}=${createArchiveSession()}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${AIFA_ARCHIVE_SESSION_MAX_AGE_SECONDS}`);
     res.json({ authorized: true });
   });
@@ -720,6 +767,15 @@ export function createApp() {
       if (!signatureMatches) {
         console.error("[stripe-webhook] Signature mismatch");
         res.status(400).json({ error: "Signature verification failed" });
+        return;
+      }
+      // Reject old or far-future signed requests so a captured webhook cannot be replayed later
+      // (Stripe's own libraries use the same 5-minute default tolerance).
+      const signedAtSeconds = Number(timestamp);
+      const ageSeconds = Math.abs(Date.now() / 1000 - signedAtSeconds);
+      if (!Number.isFinite(signedAtSeconds) || ageSeconds > STRIPE_WEBHOOK_TOLERANCE_SECONDS) {
+        console.error("[stripe-webhook] Timestamp outside tolerance");
+        res.status(400).json({ error: "Signature timestamp outside tolerance" });
         return;
       }
     } catch (err) {

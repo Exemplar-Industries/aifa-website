@@ -82,6 +82,7 @@ describe("POST /api/inquiry", () => {
     }) as typeof fetch;
 
     const app = express();
+    app.set("trust proxy", 1); // same as production behind Railway
     app.use(express.json());
     app.post("/api/inquiry", handleInquiry);
     running = await listen(app);
@@ -195,6 +196,23 @@ describe("POST /api/inquiry", () => {
     warn.mockRestore();
   });
 
+  it("fails closed in production when the Turnstile secret is unset", async () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const result = await post(validBody({ turnstileToken: "" }));
+      expect(result.status).toBe(503);
+      expect(result.json?.success).toBe(false);
+      expect(outbound).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previousNodeEnv;
+    }
+  });
+
   it("verifies the Turnstile token when the secret is set", async () => {
     process.env.TURNSTILE_SECRET_KEY = "test-turnstile-secret";
     outbound.mockImplementation(async (url: string) => {
@@ -213,7 +231,8 @@ describe("POST /api/inquiry", () => {
     const verifyBody = new URLSearchParams(String((verifyCall![1] as RequestInit).body));
     expect(verifyBody.get("secret")).toBe("test-turnstile-secret");
     expect(verifyBody.get("response")).toBe("site-token");
-    expect(verifyBody.get("remoteip")).toBe("203.0.113.9");
+    // The leftmost X-Forwarded-For value is caller-controlled; the proxy-added one is used.
+    expect(verifyBody.get("remoteip")).toBe("10.0.0.1");
   });
 
   it("rejects a missing or invalid Turnstile token when the secret is set", async () => {
@@ -248,6 +267,25 @@ describe("POST /api/inquiry", () => {
     );
     expect(limited.status).toBe(429);
     expect(limited.json?.error).toMatch(/too many inquiries/i);
+  });
+
+  it("does not let a caller dodge the per-IP limit by changing the leftmost X-Forwarded-For value", async () => {
+    for (let i = 0; i < 5; i += 1) {
+      const result = await post(
+        validBody({
+          fields: { name: "Ada Lovelace", email: `spoof${i}@example.com`, message: "Hello there." },
+        }),
+        { "x-forwarded-for": `203.0.113.${100 + i}, 198.51.100.77` },
+      );
+      expect(result.status).toBe(200);
+    }
+    const limited = await post(
+      validBody({
+        fields: { name: "Ada Lovelace", email: "spoof-last@example.com", message: "Hello there." },
+      }),
+      { "x-forwarded-for": "203.0.113.250, 198.51.100.77" },
+    );
+    expect(limited.status).toBe(429);
   });
 
   it("rate limits the same email across different IPs", async () => {
