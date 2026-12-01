@@ -14,6 +14,7 @@ const __dirname = path.dirname(__filename);
 // ─── STRIPE CONFIG ───────────────────────────────────────────────────────────
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || "";
 const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET || "";
+const STRIPE_WEBHOOK_TOLERANCE_SECONDS = 300;
 // Retain only during a controlled signing-secret overlap. Remove after Stripe's
 // previous-secret grace period and after webhook delivery has been verified.
 const STRIPE_WEBHOOK_SECRET_PREVIOUS = process.env.STRIPE_WEBHOOK_SECRET_PREVIOUS || "";
@@ -720,6 +721,15 @@ export function createApp() {
       if (!signatureMatches) {
         console.error("[stripe-webhook] Signature mismatch");
         res.status(400).json({ error: "Signature verification failed" });
+        return;
+      }
+      // Reject old or far-future signed requests so a captured webhook cannot be replayed later
+      // (Stripe's own libraries use the same 5-minute default tolerance).
+      const signedAtSeconds = Number(timestamp);
+      const ageSeconds = Math.abs(Date.now() / 1000 - signedAtSeconds);
+      if (!Number.isFinite(signedAtSeconds) || ageSeconds > STRIPE_WEBHOOK_TOLERANCE_SECONDS) {
+        console.error("[stripe-webhook] Timestamp outside tolerance");
+        res.status(400).json({ error: "Signature timestamp outside tolerance" });
         return;
       }
     } catch (err) {
