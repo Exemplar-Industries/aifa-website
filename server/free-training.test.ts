@@ -82,6 +82,7 @@ describe("POST /api/free-training", () => {
     }) as typeof fetch;
 
     const app = express();
+    app.set("trust proxy", 1); // same as production behind Railway
     app.use(express.json());
     app.post("/api/free-training", handleFreeTraining);
     running = await listen(app);
@@ -225,7 +226,8 @@ describe("POST /api/free-training", () => {
     const verifyBody = new URLSearchParams(String((verifyCall![1] as RequestInit).body));
     expect(verifyBody.get("secret")).toBe("test-turnstile-secret");
     expect(verifyBody.get("response")).toBe("site-token");
-    expect(verifyBody.get("remoteip")).toBe("203.0.113.9");
+    // The leftmost X-Forwarded-For value is caller-controlled; the proxy-added one is used.
+    expect(verifyBody.get("remoteip")).toBe("10.0.0.1");
   });
 
   it("rejects a missing or invalid Turnstile token when the secret is set", async () => {
@@ -260,6 +262,21 @@ describe("POST /api/free-training", () => {
     );
     expect(limited.status).toBe(429);
     expect(limited.json?.error).toMatch(/too many requests/i);
+  });
+
+  it("does not let a caller dodge the per-IP limit by changing the leftmost X-Forwarded-For value", async () => {
+    for (let i = 0; i < 5; i += 1) {
+      const result = await post(
+        validBody({ email: `spoof${i}@example.com` }),
+        { "x-forwarded-for": `203.0.113.${100 + i}, 198.51.100.77` },
+      );
+      expect(result.status).toBe(200);
+    }
+    const limited = await post(
+      validBody({ email: "spoof-last@example.com" }),
+      { "x-forwarded-for": "203.0.113.250, 198.51.100.77" },
+    );
+    expect(limited.status).toBe(429);
   });
 
   it("rate limits the same email across different IPs", async () => {

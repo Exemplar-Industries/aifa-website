@@ -25,12 +25,10 @@ export function resetFreeTrainingRateLimits() {
   lastPrunedAt = 0;
 }
 
+// Express resolves req.ip using the "trust proxy" setting (1 hop on Railway), so this
+// is the address the platform proxy saw. Never read the leftmost X-Forwarded-For value
+// here: a caller can put anything there to dodge the per-IP limit.
 function clientIp(req: Request): string {
-  const forwarded = req.headers["x-forwarded-for"];
-  const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-  if (typeof raw === "string" && raw.trim()) {
-    return raw.split(",")[0]!.trim();
-  }
   return req.ip || req.socket.remoteAddress || "unknown";
 }
 
