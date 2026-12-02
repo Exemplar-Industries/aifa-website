@@ -7,6 +7,7 @@ import { fileURLToPath } from "url";
 import axios from "axios";
 import crypto from "crypto";
 import fs from "fs";
+import { securityHeaders } from "./security-headers";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -587,6 +588,8 @@ function routeSeoHead(pathname: string): string {
 export function createApp() {
   const app = express();
   app.set("trust proxy", 1);
+  app.disable("x-powered-by");
+  app.use(securityHeaders);
 
   // Redirect the bare host to www for every path and query string.
   // Railway often puts the public host in x-forwarded-host and may include a port.
