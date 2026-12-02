@@ -688,8 +688,8 @@ export function createApp() {
         }
       );
       res.status(200);
-      res.setHeader("Content-Type", upstream.headers["content-type"] || "video/mp4");
-      if (upstream.headers["content-length"]) res.setHeader("Content-Length", upstream.headers["content-length"]);
+      res.setHeader("Content-Type", String(upstream.headers["content-type"] || "video/mp4"));
+      if (upstream.headers["content-length"]) res.setHeader("Content-Length", String(upstream.headers["content-length"]));
       res.setHeader("Cache-Control", "private, max-age=300");
       upstream.data.pipe(res);
     } catch (error) {
