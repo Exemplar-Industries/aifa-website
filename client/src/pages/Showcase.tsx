@@ -134,6 +134,12 @@ export default function Showcase() {
               <p className="mx-auto max-w-2xl text-lg leading-8 text-white/80 md:text-xl">
                 More films, commercials, and live-event work are being added as the library grows.
               </p>
+              <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-white/80 md:text-xl">
+                Need an animated trailer or pitch deck for your book?
+              </p>
+              <a href="/productions" className="mt-2 inline-flex border-b border-afa-red pb-0.5 text-lg text-white transition-colors hover:text-afa-red md:text-xl">
+                See our animation services
+              </a>
             </div>
           </div>
         </section>
