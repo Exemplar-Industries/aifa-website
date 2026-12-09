@@ -479,7 +479,7 @@ function escapeSeoHtml(value: string): string {
   })[character] || character);
 }
 
-function buildRouteStructuredData(canonicalUrl: string, page: ServerSeoPage): string {
+export function buildRouteStructuredData(canonicalUrl: string, page: ServerSeoPage): string {
   const organization = {
     "@type": "Organization",
     "@id": `${SEO_SITE_ORIGIN}/#organization`,
@@ -487,6 +487,8 @@ function buildRouteStructuredData(canonicalUrl: string, page: ServerSeoPage): st
     url: SEO_SITE_ORIGIN,
     logo: SEO_DEFAULT_IMAGE,
     description: SEO_DEFAULT_PAGE.description,
+    sameAs: ["https://www.instagram.com/theaifilmacademy/", "https://www.skool.com/aifilmacademy"],
+    contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: "brandon@aifilmacademy.com" },
   };
   const website = {
     "@type": "WebSite",
@@ -517,6 +519,20 @@ function buildRouteStructuredData(canonicalUrl: string, page: ServerSeoPage): st
       : []),
   ];
   const graph: Array<Record<string, unknown>> = [organization, website, webPage];
+
+  if (canonicalUrl === `${SEO_SITE_ORIGIN}/free-video-training`) {
+    graph.push({
+      "@type": "Course",
+      "@id": `${canonicalUrl}#course`,
+      name: "Free AI Filmmaking Training",
+      description: page.description,
+      url: canonicalUrl,
+      provider: { "@id": `${SEO_SITE_ORIGIN}/#organization` },
+      isAccessibleForFree: true,
+      inLanguage: "en",
+      offers: { "@type": "Offer", category: "Free", price: "0", priceCurrency: "USD", url: canonicalUrl },
+    });
+  }
 
   if (page.schema === "collection") {
     graph.push(
