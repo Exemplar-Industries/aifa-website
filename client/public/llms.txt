@@ -1,0 +1,24 @@
+# AI Film Academy
+
+> AI Film Academy teaches a director-led AI filmmaking workflow for making films, ads, trailers and animation, with practical feedback, portfolio support, events and certification. The community and course are free to join on Skool.
+
+AI Film Academy is run by Brandon Patino. Public guides are free to read and cite.
+
+## Free training and guides
+
+- [Free AI filmmaking training](https://www.aifilmacademy.com/free-video-training): Watch free AI filmmaking training and learn the practical workflow behind portfolio-ready AI films, trailers, ads, and animation.
+- [Free AI filmmaking resources](https://www.aifilmacademy.com/resources): Field guides for the full film workflow, six-shot storyboards, character consistency, Google Flow footage, and the final cut.
+- [How to make an AI short film](https://www.aifilmacademy.com/resources/workflows/how-to-make-an-ai-film): Character sheets, location design, shot lists, Google Flow footage, editing, music, sound, and voiceover.
+- [How to keep AI characters consistent across scenes](https://www.aifilmacademy.com/resources/workflows/ai-character-consistency): Character bible, world reference, Google Flow Ingredients, approved frames, and a continuity pass before editing.
+- [AI storyboard template for a short film](https://www.aifilmacademy.com/resources/templates/ai-storyboard-template): A six-shot Google Docs list, camera-first decisions, and a Canva Whiteboard review before Google Flow.
+
+## About the academy
+
+- [AI filmmaking certification](https://www.aifilmacademy.com/certification): The portfolio-ready creative standards certification is designed to help members demonstrate.
+- [AI filmmaking showcase](https://www.aifilmacademy.com/showcase): Original AI filmmaking work and creator projects from the community.
+- [Frequently asked questions](https://www.aifilmacademy.com/faq): The course, the workflow, certification, feedback, and the creator community.
+
+## Work with us
+
+- [Work with Brandon Patino](https://www.aifilmacademy.com/work-with-brandon): Author animation and edtech or business consulting.
+- [Contact](https://www.aifilmacademy.com/contact): Contact Brandon about an author animation project or edtech and business consulting.

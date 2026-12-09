@@ -1,11 +1,13 @@
 # Public AI Film Academy resources may be crawled by search engines.
 User-agent: *
 Disallow: /connect
+Disallow: /api/
 
 # Allow public AIFA resources to be eligible for ChatGPT Search discovery.
 # Training-crawl policy remains intentionally separate and is not set here.
 User-agent: OAI-SearchBot
 Allow: /
 Disallow: /connect
+Disallow: /api/
 
 Sitemap: https://www.aifilmacademy.com/sitemap.xml
