@@ -7,6 +7,7 @@ import { fileURLToPath } from "url";
 import axios from "axios";
 import crypto from "crypto";
 import fs from "fs";
+import { staticAssetHeaders } from "./static-cache";
 import { securityHeaders } from "./security-headers";
 import { withCrawlFallback } from "./seo-fallback";
 
@@ -1079,7 +1080,7 @@ async function startServer() {
   const indexTemplate = await fs.promises.readFile(indexTemplatePath, "utf8");
 
   // Keep asset responses static, while route documents receive canonical metadata before JavaScript executes.
-  app.use(express.static(staticPath, { index: false }));
+  app.use(express.static(staticPath, { index: false, setHeaders: staticAssetHeaders }));
 
   const KNOWN_SPA_PATHS = new Set([
     "/",
