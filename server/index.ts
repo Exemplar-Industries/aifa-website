@@ -8,6 +8,7 @@ import axios from "axios";
 import crypto from "crypto";
 import fs from "fs";
 import { securityHeaders } from "./security-headers";
+import { withCrawlFallback } from "./seo-fallback";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -554,12 +555,17 @@ function buildRouteStructuredData(canonicalUrl: string, page: ServerSeoPage): st
   return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
 }
 
-function routeSeoHead(pathname: string): string {
+function resolveSeoPage(pathname: string): { normalizedPath: string; page: ServerSeoPage } {
   const normalizedPath = pathname === "/" ? "/" : pathname.replace(/\/+$/, "") || "/";
   const privateRoute = normalizedPath === "/connect" || normalizedPath.startsWith("/lessons/") || normalizedPath.startsWith("/genjam") || normalizedPath.startsWith("/internal/slide-archive") || ["/lpv3", "/anthum-exclusive", "/live-exclusive", "/refund-policy", "/terms", "/privacy", "/membership/success", "/internal/lessons"].includes(normalizedPath);
   const page = SEO_PUBLIC_PAGES[normalizedPath] ?? (privateRoute
     ? { title: "AI Film Academy", description: "AI Film Academy creator experience.", noindex: true }
     : { title: "Page Not Found | AI Film Academy", description: "The requested AI Film Academy page could not be found.", noindex: true });
+  return { normalizedPath, page };
+}
+
+function routeSeoHead(pathname: string): string {
+  const { normalizedPath, page } = resolveSeoPage(pathname);
   const canonicalPath = page.canonicalPath ?? normalizedPath;
   const canonicalUrl = `${SEO_SITE_ORIGIN}${canonicalPath === "/" ? "/" : canonicalPath}`;
   const robots = page.noindex ? "noindex,follow" : "index,follow";
@@ -1099,10 +1105,13 @@ async function startServer() {
 
   app.get("*", (req, res) => {
     const known = isKnownSpaPath(req.path);
-    const pageHtml = indexTemplate.replace(
+    const withHead = indexTemplate.replace(
       /<!-- AIFA_SEO_HEAD_START -->[\s\S]*?<!-- AIFA_SEO_HEAD_END -->/,
       `<!-- AIFA_SEO_HEAD_START -->\n    ${routeSeoHead(req.path)}\n    <!-- AIFA_SEO_HEAD_END -->`
     );
+    // Indexable pages also get a plain-HTML heading, summary and links for crawlers that do not run JavaScript.
+    const { page: seoPage } = resolveSeoPage(req.path);
+    const pageHtml = known && !seoPage.noindex ? withCrawlFallback(withHead, seoPage) : withHead;
     res.status(known ? 200 : 404).type("html").send(pageHtml);
   });
 
