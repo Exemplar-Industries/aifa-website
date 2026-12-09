@@ -13,6 +13,25 @@ export type InquiryAntiSpam = {
 
 let inFlight = 0;
 
+type TrackingWindow = Window & {
+  gtag?: (...args: unknown[]) => void;
+  clarity?: (...args: unknown[]) => void;
+};
+
+// Fires only after the server confirmed the inquiry. No name, email, phone or message is sent.
+function trackLeadSubmitted(formType: string) {
+  try {
+    const w = window as TrackingWindow;
+    w.gtag?.("event", "generate_lead", {
+      form_type: formType,
+      page_path: window.location.pathname,
+    });
+    w.clarity?.("event", "inquiry_submitted");
+  } catch {
+    // Tracking must never block a form.
+  }
+}
+
 export async function deliverAifaForm(
   formType: string,
   fields: Record<string, string>,
@@ -41,6 +60,7 @@ export async function deliverAifaForm(
       throw new Error(payload.error || "We could not send your inquiry right now. Please try again shortly.");
     }
 
+    trackLeadSubmitted(formType);
     return payload as FormDeliveryResponse;
   } finally {
     inFlight -= 1;

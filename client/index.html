@@ -112,7 +112,8 @@
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-ZTN65345Q6', { send_page_view: true });
+      // send_page_view is off on purpose: Seo.tsx sends one page_view per route (first load included).
+      gtag('config', 'G-ZTN65345Q6', { send_page_view: false });
     </script>
     <!-- End Google Analytics 4 -->
 
