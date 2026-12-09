@@ -66,7 +66,7 @@
       'https://connect.facebook.net/en_US/fbevents.js');
 
       // Step 2: Read affiliate ref code from URL
-      // e.g. aifilmacademy.com?ref=cf768b4a74b447ed9248d18863689820
+      // e.g. aifilmacademy.com?ref=<ref_code>
       (function() {
         var urlParams = new URLSearchParams(window.location.search);
         var refCode = urlParams.get('ref');
@@ -87,12 +87,6 @@
           fbq('track', 'PageView', {
             content_category: 'affiliate_landing',
             content_name: 'aifa_ref_' + refCode,
-            // Maps to contractor names for easy reporting:
-            // cf768b4a74b447ed9248d18863689820 = Bruno Saki
-            // d4171d9df4bf4059ad11d646844b9754 = Shahine
-            // 8d29de4f3923438e880029c66552ca4c = Mark Kobayashi
-            // 776e24598283460494f9d93de34297a6 = TeeCee
-            // f5511ea8e89d4136b8b9514927c5c4c0 = Gentrit Brahimi
           });
         } else {
           fbq('track', 'PageView', {
@@ -112,7 +106,8 @@
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-ZTN65345Q6', { send_page_view: true });
+      // send_page_view is off on purpose: Seo.tsx sends one page_view per route (first load included).
+      gtag('config', 'G-ZTN65345Q6', { send_page_view: false });
     </script>
     <!-- End Google Analytics 4 -->
 

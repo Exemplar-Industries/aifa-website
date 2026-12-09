@@ -5,10 +5,10 @@ import path from "node:path";
 import { defineConfig } from "vite";
 import { vitePluginManusRuntime } from "vite-plugin-manus-runtime";
 
-const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime()];
-
-export default defineConfig({
-  plugins,
+export default defineConfig(({ command }) => ({
+  // The Manus runtime is a debug helper (error overlay plus its own copy of React) that the plugin
+  // pastes inline into every page. Keep it for the local dev server; production HTML must not carry it.
+  plugins: [react(), tailwindcss(), jsxLocPlugin(), ...(command === "serve" ? [vitePluginManusRuntime()] : [])],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "client", "src"),
@@ -40,4 +40,4 @@ export default defineConfig({
       deny: ["**/.*"],
     },
   },
-});
+}));
