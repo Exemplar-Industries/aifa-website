@@ -62,6 +62,12 @@ export default function InsideAFASection() {
             <a href="/resources" className="mt-5 inline-flex border-b border-[var(--afa-red)] pb-1 text-[0.88rem] font-bold tracking-[0.09em] text-white transition-colors hover:text-[var(--afa-red)]">
               EXPLORE FREE FILMMAKING RESOURCES →
             </a>
+            <p className="mt-5 text-[1.02rem] font-semibold leading-7 text-white/90">
+              Need an animated trailer or pitch deck for your book?
+            </p>
+            <a href="/productions" className="mt-2 inline-flex border-b border-[var(--afa-red)] pb-0.5 text-[1.02rem] font-semibold text-white transition-colors hover:text-[var(--afa-red)]">
+              See our animation services
+            </a>
           </div>
         </div>
 

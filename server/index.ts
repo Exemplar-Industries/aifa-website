@@ -449,8 +449,8 @@ const SEO_PUBLIC_PAGES: Record<string, ServerSeoPage> = {
     description: "Explore original AI filmmaking work, creator projects, and portfolio-ready visual storytelling from the AI Film Academy community.",
   },
   "/productions": {
-    title: "Author Animation | AI Film Academy",
-    description: "Request an author animation from AI Film Academy. The community and course are free on Skool.",
+    title: "Animation for Authors: Trailers and Pitch Decks | AI Film Academy",
+    description: "For authors and book buyers: an animated pitch trailer for a book, character sheets, a storyboard, a lookbook, and a pitch deck for studio presentations.",
   },
   "/consulting": {
     title: "AI Filmmaking Consulting | AI Film Academy",

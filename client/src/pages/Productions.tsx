@@ -82,8 +82,8 @@ export default function Productions() {
   return (
     <main className="productions-page">
       <PageMeta
-        title="Author Animation | AI Film Academy"
-        description="Request an author animation from AI Film Academy. The community and course are free on Skool."
+        title="Animation for Authors: Trailers and Pitch Decks | AI Film Academy"
+        description="For authors and book buyers: an animated pitch trailer for a book, character sheets, a storyboard, a lookbook, and a pitch deck for studio presentations."
         path="/productions"
       />
 
