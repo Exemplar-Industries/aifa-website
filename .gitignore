@@ -110,3 +110,16 @@ temp/
 
 # Manus version file (auto-generated, not part of source)
 client/public/__manus__/version.json
+
+# AI coding-agent chat logs and session files. They record every file the agent
+# read and every command output, so they can contain secrets. Never commit them.
+.specstory/
+.cursorindexingignore
+.claude/
+.codex/
+.gemini/
+.continue/
+.aider*
+cline_task_*
+roo_task_*
+copilot-session-*
