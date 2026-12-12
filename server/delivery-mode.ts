@@ -2,6 +2,7 @@ import { singleEmail } from "./mail-safety";
 
 export type InquiryDeliveryMode = "n8n" | "shadow" | "direct";
 export type FreeTrainingDeliveryMode = "n8n" | "both" | "direct";
+export type PaidPurchaseDeliveryMode = "n8n" | "direct";
 
 export const DEFAULT_ALERT_TO = "brandon@aifilmacademy.com";
 export const DEFAULT_DIGEST_TO = "brandon@aifilmacademy.com";
@@ -22,6 +23,13 @@ export function freeTrainingDeliveryMode(env: NodeJS.ProcessEnv): FreeTrainingDe
   const raw = env.AIFA_FREE_TRAINING_DELIVERY_MODE?.trim().toLowerCase() ?? "";
   if (raw === "direct") return "direct";
   if (raw === "both" || raw === "dual" || raw === "shadow") return "both";
+  return "n8n";
+}
+
+/** Unknown or empty values stay on n8n so a typo cannot send sale mail from this app. */
+export function paidPurchaseDeliveryMode(env: NodeJS.ProcessEnv): PaidPurchaseDeliveryMode {
+  const raw = env.AIFA_PAID_PURCHASE_DELIVERY_MODE?.trim().toLowerCase() ?? "";
+  if (raw === "direct") return "direct";
   return "n8n";
 }
 

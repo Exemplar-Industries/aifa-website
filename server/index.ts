@@ -2,6 +2,10 @@ import express from "express";
 import { handleInquiry } from "./inquiry";
 import { handleFreeTraining } from "./free-training";
 import { startInquiryMaintenance } from "./inquiry-jobs";
+import { DEFAULT_ALERT_TO, paidPurchaseDeliveryMode } from "./delivery-mode";
+import { createInquiryMailer } from "./mailer";
+import { createMailerLiteClientFromEnv } from "./mailerlite";
+import { deliverPaidPurchase, paidPurchasePayloadFromCheckout } from "./paid-purchase";
 import { createServer } from "http";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -353,18 +357,14 @@ async function sendPaidPurchasePostProcessing(input: {
     throw new Error("AIFA_PAID_PURCHASE_FULFILLMENT_URL is not configured");
   }
 
-  const amountCents = input.billingCycle === "annual" ? 79900 : 12500;
   await axios.post(
     AIFA_PAID_PURCHASE_FULFILLMENT_URL,
-    {
-      customerEmail: input.email.toLowerCase().trim(),
+    paidPurchasePayloadFromCheckout({
+      email: input.email,
       customerName: input.customerName,
       billingCycle: input.billingCycle,
-      amountCents,
-      offer: "AI Film Academy Membership",
       sessionId: input.sessionId,
-      source: "stripe_website_membership",
-    },
+    }),
     {
       headers: {
         "Content-Type": "application/json",
@@ -375,6 +375,34 @@ async function sendPaidPurchasePostProcessing(input: {
       timeout: 15000,
     }
   );
+}
+
+async function fulfillPaidPurchase(input: {
+  email: string;
+  customerName: string;
+  billingCycle: MembershipBillingCycle;
+  sessionId: string;
+}): Promise<void> {
+  if (paidPurchaseDeliveryMode(process.env) !== "direct") {
+    await sendPaidPurchasePostProcessing(input);
+    return;
+  }
+  const payload = paidPurchasePayloadFromCheckout({
+    email: input.email,
+    customerName: input.customerName,
+    billingCycle: input.billingCycle,
+    sessionId: input.sessionId,
+  });
+  try {
+    await deliverPaidPurchase(payload, {
+      mailer: createInquiryMailer(process.env),
+      mailerlite: createMailerLiteClientFromEnv(process.env),
+      alertTo: DEFAULT_ALERT_TO,
+    });
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "Error";
+    console.error(`[paid-purchase] post-processing failed (${name})`);
+  }
 }
 
 type ServerSeoPage = {
@@ -863,7 +891,7 @@ export function createApp() {
             email,
             customerName,
           });
-          await sendPaidPurchasePostProcessing({
+          await fulfillPaidPurchase({
             email,
             customerName,
             billingCycle: paidMembershipCycle,
