@@ -50,7 +50,7 @@ describe("POST /api/free-training", () => {
   const originalFetch = globalThis.fetch;
   const outbound = vi.fn();
   let running: { base: string; close: () => Promise<void> };
-  const envKeys = ["TURNSTILE_SECRET_KEY", "AIFA_FREE_TRAINING_WEBHOOK_URL"] as const;
+  const envKeys = ["TURNSTILE_SECRET_KEY", "AIFA_FREE_TRAINING_WEBHOOK_URL", "AIFA_FREE_TRAINING_DELIVERY_MODE"] as const;
   const previousEnv: Record<string, string | undefined> = {};
 
   async function post(body: unknown, headers: Record<string, string> = {}) {

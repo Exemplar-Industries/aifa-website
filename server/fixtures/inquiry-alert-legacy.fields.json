@@ -1,0 +1,8 @@
+{
+  "formType": "Website inquiry",
+  "fields": {
+    "action": "sendMessage",
+    "sessionId": "b117154e-defc-4193-9a35-cd95b9a431fc",
+    "chatInput": "Hello! What can you help me with?"
+  }
+}

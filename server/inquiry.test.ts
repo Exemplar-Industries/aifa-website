@@ -50,7 +50,12 @@ describe("POST /api/inquiry", () => {
   const originalFetch = globalThis.fetch;
   const outbound = vi.fn();
   let running: { base: string; close: () => Promise<void> };
-  const envKeys = ["TURNSTILE_SECRET_KEY", "AIFA_INQUIRY_WEBHOOK_URL", "AIFA_INQUIRY_WEBHOOK_SECRET"] as const;
+  const envKeys = [
+    "TURNSTILE_SECRET_KEY",
+    "AIFA_INQUIRY_WEBHOOK_URL",
+    "AIFA_INQUIRY_WEBHOOK_SECRET",
+    "AIFA_INQUIRY_DELIVERY_MODE",
+  ] as const;
   const previousEnv: Record<string, string | undefined> = {};
 
   async function post(body: unknown, headers: Record<string, string> = {}) {
