@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { acceptInquiry, resolveInquiryRuntime } from "./inquiry-jobs";
 
 const ALLOWED_FORM_TYPES = new Set([
   "Author animation inquiry",
@@ -169,15 +170,19 @@ async function verifyTurnstile(token: string, ip: string, secret: string): Promi
   return data?.success === true;
 }
 
-async function forwardToN8n(formType: string, fields: InquiryFields): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
-  const webhookUrl = process.env.AIFA_INQUIRY_WEBHOOK_URL?.trim() || "";
+async function forwardToN8n(
+  formType: string,
+  fields: InquiryFields,
+  env: NodeJS.ProcessEnv,
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const webhookUrl = env.AIFA_INQUIRY_WEBHOOK_URL?.trim() || "";
   if (!webhookUrl) {
     console.error("[inquiry] AIFA_INQUIRY_WEBHOOK_URL is not set.");
     return { ok: false, status: 503, error: "We could not send your inquiry right now. Please try again shortly." };
   }
 
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  const webhookSecret = process.env.AIFA_INQUIRY_WEBHOOK_SECRET?.trim();
+  const webhookSecret = env.AIFA_INQUIRY_WEBHOOK_SECRET?.trim();
   if (webhookSecret) {
     headers["X-AIFA-Webhook-Secret"] = webhookSecret;
   }
@@ -200,7 +205,8 @@ async function forwardToN8n(formType: string, fields: InquiryFields): Promise<{ 
   }
 }
 
-export async function handleInquiry(req: Request, res: Response) {
+export async function handleInquiry(req: Request, res: Response, runtime?: unknown) {
+  const { env, store, mailer } = resolveInquiryRuntime(runtime);
   const parsed = parseInquiry(req.body);
   if (!parsed.ok) {
     res.status(400).json({ success: false, error: parsed.error });
@@ -220,8 +226,8 @@ export async function handleInquiry(req: Request, res: Response) {
   }
 
   const ip = clientIp(req);
-  const secret = process.env.TURNSTILE_SECRET_KEY?.trim() || "";
-  if (!secret && process.env.NODE_ENV === "production") {
+  const secret = env.TURNSTILE_SECRET_KEY?.trim() || "";
+  if (!secret && env.NODE_ENV === "production") {
     // Fail closed: a lost secret must not silently turn bot verification off.
     console.error("[inquiry] TURNSTILE_SECRET_KEY is not set in production. Refusing submissions.");
     res.status(503).json({ success: false, error: "This form is temporarily unavailable. Please try again later." });
@@ -274,7 +280,7 @@ export async function handleInquiry(req: Request, res: Response) {
     return;
   }
 
-  const forwarded = await forwardToN8n(formType, fields);
+  const forwarded = await acceptInquiry(formType, fields, { env, store, mailer }, () => forwardToN8n(formType, fields, env));
   if (!forwarded.ok) {
     res.status(forwarded.status).json({ success: false, error: forwarded.error });
     return;

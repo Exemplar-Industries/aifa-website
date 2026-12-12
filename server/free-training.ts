@@ -1,4 +1,6 @@
 import type { Request, Response } from "express";
+import { freeTrainingDeliveryMode } from "./delivery-mode";
+import { createMailerLiteClientFromEnv, type MailerLiteClient } from "./mailerlite";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const URL_PATTERN = /https?:\/\/|www\./i;
@@ -165,8 +167,11 @@ async function verifyTurnstile(token: string, ip: string, secret: string): Promi
   return data?.success === true;
 }
 
-async function forwardToN8n(payload: FreeTrainingPayload): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
-  const webhookUrl = process.env.AIFA_FREE_TRAINING_WEBHOOK_URL?.trim() || "";
+async function forwardToN8n(
+  payload: FreeTrainingPayload,
+  env: NodeJS.ProcessEnv,
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const webhookUrl = env.AIFA_FREE_TRAINING_WEBHOOK_URL?.trim() || "";
   if (!webhookUrl) {
     console.error("[free-training] AIFA_FREE_TRAINING_WEBHOOK_URL is not set.");
     return { ok: false, status: 503, error: "We could not send your request right now. Please try again shortly." };
@@ -200,7 +205,15 @@ async function forwardToN8n(payload: FreeTrainingPayload): Promise<{ ok: true } 
   }
 }
 
-export async function handleFreeTraining(req: Request, res: Response) {
+function resolveFreeTrainingRuntime(runtime: unknown): { env: NodeJS.ProcessEnv; mailerlite?: MailerLiteClient } {
+  if (!runtime || typeof runtime !== "object") return { env: process.env };
+  const record = runtime as { env?: unknown; mailerlite?: MailerLiteClient };
+  const env = record.env && typeof record.env === "object" ? (record.env as NodeJS.ProcessEnv) : process.env;
+  return { env, mailerlite: record.mailerlite };
+}
+
+export async function handleFreeTraining(req: Request, res: Response, runtime?: unknown) {
+  const { env, mailerlite } = resolveFreeTrainingRuntime(runtime);
   const parsed = parseFreeTraining(req.body);
   if (!parsed.ok) {
     res.status(400).json({ success: false, error: parsed.error });
@@ -220,8 +233,8 @@ export async function handleFreeTraining(req: Request, res: Response) {
   }
 
   const ip = clientIp(req);
-  const secret = process.env.TURNSTILE_SECRET_KEY?.trim() || "";
-  if (!secret && process.env.NODE_ENV === "production") {
+  const secret = env.TURNSTILE_SECRET_KEY?.trim() || "";
+  if (!secret && env.NODE_ENV === "production") {
     // Fail closed: a lost secret must not silently turn bot verification off.
     console.error("[free-training] TURNSTILE_SECRET_KEY is not set in production. Refusing submissions.");
     res.status(503).json({ success: false, error: "This form is temporarily unavailable. Please try again later." });
@@ -265,10 +278,45 @@ export async function handleFreeTraining(req: Request, res: Response) {
     return;
   }
 
-  const forwarded = await forwardToN8n(payload);
-  if (!forwarded.ok) {
-    res.status(forwarded.status).json({ success: false, error: forwarded.error });
-    return;
+  const mode = freeTrainingDeliveryMode(env);
+  if (mode !== "direct") {
+    const forwarded = await forwardToN8n(payload, env);
+    if (!forwarded.ok) {
+      res.status(forwarded.status).json({ success: false, error: forwarded.error });
+      return;
+    }
+  }
+
+  if (mode !== "n8n") {
+    const client = mailerlite ?? createMailerLiteClientFromEnv(env);
+    if (!client) {
+      console.error("[free-training] MAILERLITE_API_TOKEN is not set.");
+      if (mode === "direct") {
+        res.status(503).json({ success: false, error: "We could not send your request right now. Please try again shortly." });
+        return;
+      }
+    } else {
+      try {
+        const upserted = await client.upsertFreeTrainingSubscriber({
+          email: payload.email,
+          firstName: payload.firstName,
+        });
+        if (!upserted.ok) {
+          console.error(`[free-training] MailerLite upsert failed with status ${upserted.status}`);
+          if (mode === "direct") {
+            res.status(502).json({ success: false, error: "We could not send your request right now. Please try again shortly." });
+            return;
+          }
+        }
+      } catch (error) {
+        const name = error instanceof Error ? error.name : "Error";
+        console.error(`[free-training] MailerLite upsert failed (${name})`);
+        if (mode === "direct") {
+          res.status(502).json({ success: false, error: "We could not send your request right now. Please try again shortly." });
+          return;
+        }
+      }
+    }
   }
 
   res.status(200).json({ success: true });

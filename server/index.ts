@@ -1,6 +1,7 @@
 import express from "express";
 import { handleInquiry } from "./inquiry";
 import { handleFreeTraining } from "./free-training";
+import { startInquiryMaintenance } from "./inquiry-jobs";
 import { createServer } from "http";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -1137,6 +1138,7 @@ async function startServer() {
 
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/`);
+    startInquiryMaintenance();
   });
 }
 
