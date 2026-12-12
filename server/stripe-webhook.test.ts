@@ -54,6 +54,12 @@ async function boot(env: Record<string, string> = {}) {
     "SKOOL_INVITE_WEBHOOK_URL",
     "AIFA_PAID_PURCHASE_FULFILLMENT_URL",
     "AIFA_PAID_PURCHASE_FULFILLMENT_TOKEN",
+    "AIFA_PAID_PURCHASE_DELIVERY_MODE",
+    "MAILERLITE_API_TOKEN",
+    "AIFA_MAIL_ALERT_USER",
+    "AIFA_MAIL_ALERT_PASSWORD",
+    "AIFA_MAIL_LLC_USER",
+    "AIFA_MAIL_LLC_PASSWORD",
     "AIFA_SUPABASE_URL",
     "AIFA_SUPABASE_ANON_KEY",
     "TWENTY_API_KEY",
@@ -191,6 +197,7 @@ describe("POST /api/stripe-webhook", () => {
         customerEmail: "member@example.com",
         customerName: "Test Member",
         billingCycle: "monthly",
+        amountCents: 12500,
         sessionId: "cs_test_1",
         source: "stripe_website_membership",
       });
@@ -201,6 +208,61 @@ describe("POST /api/stripe-webhook", () => {
         },
       });
     } finally {
+      await ctx.close();
+    }
+  });
+
+  it("returns 500 when n8n fulfillment fails so Stripe retries", async () => {
+    const ctx = await boot(baseEnv);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      ctx.axios.post.mockImplementation(async (url: string) => {
+        if (url === FULFILLMENT_URL) throw new Error("n8n down");
+        return { data: { data: { people: { edges: [] } } } };
+      });
+      const result = await postSigned(ctx.base, completedSessionPayload());
+      expect(result.status).toBe(500);
+      expect(result.json).toEqual({ error: "Membership fulfillment failed; Stripe will retry this event." });
+    } finally {
+      error.mockRestore();
+      await ctx.close();
+    }
+  });
+
+  it("returns 200 in direct mode after the claim is written when mail and MailerLite are not configured", async () => {
+    const ctx = await boot({ ...baseEnv, AIFA_PAID_PURCHASE_DELIVERY_MODE: "direct" });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const result = await postSigned(ctx.base, completedSessionPayload());
+      expect(result.status).toBe(200);
+      expect(result.json).toEqual({ received: true });
+      const fulfillmentCalls = ctx.axios.post.mock.calls.filter((call) => call[0] === FULFILLMENT_URL);
+      expect(fulfillmentCalls).toHaveLength(0);
+      const claimCalls = ctx.axios.post.mock.calls.filter((call) => String(call[0]).includes("/rest/v1/invite_claims"));
+      expect(claimCalls).toHaveLength(1);
+      const logged = error.mock.calls.flat().join(" ");
+      expect(logged).toContain("Mail transport is not configured.");
+      expect(logged).toContain("MailerLite is not configured.");
+      expect(logged).not.toContain("fulfillment-test-token");
+    } finally {
+      error.mockRestore();
+      await ctx.close();
+    }
+  });
+
+  it("still returns 500 in direct mode when the Supabase claim fails before post-processing", async () => {
+    const ctx = await boot({ ...baseEnv, AIFA_PAID_PURCHASE_DELIVERY_MODE: "direct" });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      ctx.axios.post.mockImplementation(async (url: string) => {
+        if (String(url).includes("/rest/v1/invite_claims")) throw new Error("supabase down");
+        return { data: { data: { people: { edges: [] } } } };
+      });
+      const result = await postSigned(ctx.base, completedSessionPayload());
+      expect(result.status).toBe(500);
+      expect(error.mock.calls.flat().join(" ")).not.toContain("Mail transport is not configured.");
+    } finally {
+      error.mockRestore();
       await ctx.close();
     }
   });

@@ -220,6 +220,24 @@ describe("inquiry delivery modes", () => {
     expect(store.rows()[0]?.autoreplySentAt).toBeTruthy();
   });
 
+  it("sends the production auto-reply when the stored form type is a production inquiry", async () => {
+    await store.insert({
+      formType: "Production inquiry",
+      fields: { name: "Ada Lovelace", email: LEAD, message: "A feature." },
+      shadow: false,
+      createdAt: "2026-12-06T16:00:00.000Z",
+    });
+    await runInquiryRetryTick(new Date(), {
+      env: { AIFA_INQUIRY_DELIVERY_MODE: "direct" },
+      store,
+      mailer: recordingMailer(sent),
+    });
+    const reply = sent.find((message) => message.to === LEAD);
+    expect(reply?.subject).toBe("AI Film Academy: Your Production Inquiry Is In \u2014 What Happens Next");
+    expect(reply?.html).toContain("Thanks for reaching out to AI Film Academy Productions. We received your brief and will get back to you within 24 hours.");
+    expect(reply?.html).toContain("If you have a one-pager, pitch deck, or useful references, you can reply directly to this email.");
+  });
+
   it("stops retrying a direct inquiry after five failed attempts", async () => {
     const failing = createMemoryInquiryStore();
     await failing.insert({

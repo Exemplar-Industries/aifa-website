@@ -4,6 +4,31 @@ export const INQUIRY_AUTOREPLY_SUBJECT = "AI Film Academy: Your Inquiry Is In \u
 export const ALERT_REPLY_TO = "brandon@aifilmacademy.com";
 export const SHADOW_SUBJECT_PREFIX = "[SHADOW] ";
 
+const ALERT_FIELD_LABELS: Record<string, string> = {
+  name: "Name",
+  email: "Email",
+  phone: "Phone",
+  company: "Company or organization",
+  projectType: "What they want to make or host",
+  runtime: "Estimated runtime",
+  budget: "Budget",
+  timeline: "Timeline",
+  references: "Reference links",
+  message: "Message",
+  delivery: "Delivery format",
+  location: "City and state",
+  topic: "Topic",
+};
+
+const PRODUCTION_AUTOREPLY_SUBJECT = "AI Film Academy: Your Production Inquiry Is In \u2014 What Happens Next";
+const EVENT_AUTOREPLY_SUBJECT = "AI Film Academy: Your Event Inquiry Is In \u2014 What Happens Next";
+const PRODUCTION_LEAD = "Thanks for reaching out to AI Film Academy Productions. We received your brief and will get back to you within 24 hours.";
+const EVENT_LEAD = "Thanks for reaching out about AI Film Academy Events. We received your inquiry and will get back to you within 24 hours.";
+const GENERIC_LEAD = "Thanks for reaching out to AI Film Academy. We received your inquiry and will be in touch soon.";
+const MATERIALS_REPLY = "If you have a one-pager, pitch deck, or useful references, you can reply directly to this email.";
+const GENERIC_REPLY = "If there is anything else we should know, you can reply directly to this email.";
+const DIGEST_CATEGORIES = ["Production inquiry", "Events inquiry", "Contact inquiry", "Free training"] as const;
+
 const ALERT_LABEL = "padding:9px 18px 9px 0;font-weight:700;vertical-align:top;border-bottom:1px solid #e7e7e7;white-space:nowrap;";
 const ALERT_VALUE = "padding:9px 0;vertical-align:top;border-bottom:1px solid #e7e7e7;white-space:pre-wrap;";
 const ALERT_LABEL_LAST = "padding:9px 18px 9px 0;font-weight:700;vertical-align:top;white-space:nowrap;";
@@ -36,6 +61,27 @@ function humanizeFieldKey(key: string): string {
     .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 }
 
+function alertFieldLabel(key: string): string {
+  return ALERT_FIELD_LABELS[key] ?? humanizeFieldKey(key);
+}
+
+function autoreplyCopy(formType: string): { subject: string; lead: string; reply: string } {
+  const normalized = formType.toLowerCase();
+  const isProduction = normalized.includes("production");
+  const isEvent =
+    normalized.includes("event") ||
+    normalized.includes("workshop") ||
+    normalized.includes("genjam") ||
+    normalized.includes("keynote");
+  if (isProduction) {
+    return { subject: PRODUCTION_AUTOREPLY_SUBJECT, lead: PRODUCTION_LEAD, reply: MATERIALS_REPLY };
+  }
+  if (isEvent) {
+    return { subject: EVENT_AUTOREPLY_SUBJECT, lead: EVENT_LEAD, reply: MATERIALS_REPLY };
+  }
+  return { subject: INQUIRY_AUTOREPLY_SUBJECT, lead: GENERIC_LEAD, reply: GENERIC_REPLY };
+}
+
 export function inquiryFirstName(name: string): string {
   const first = name.trim().split(/\s+/)[0] ?? "";
   const cleaned = first.replace(/[\r\n\u0000]/g, "");
@@ -63,8 +109,11 @@ function alertRow(label: string, value: string, last: boolean): string {
 }
 
 export function renderInquiryAlert(input: { formType: string; fields: Record<string, string> }): RenderedMail {
-  const entries = Object.entries(input.fields);
-  const rows = entries.map(([key, value]) => alertRow(humanizeFieldKey(key), value, false));
+  const entries = Object.entries(input.fields).filter(([key, value]) => {
+    if (key === "formType" || key === "fields") return false;
+    return value.trim() !== "";
+  });
+  const rows = entries.map(([key, value]) => alertRow(alertFieldLabel(key), value, false));
   rows.push(alertRow("Form", input.formType, true));
   const html =
     `<div style="font-family:Arial,sans-serif;color:#171717;"><h2 style="margin:0 0 16px;font-size:22px;">New AIFA Website Inquiry</h2>` +
@@ -72,7 +121,7 @@ export function renderInquiryAlert(input: { formType: string; fields: Record<str
     `${rows.join("")}</table></div>`;
   const textLines = ["New AIFA Website Inquiry"];
   for (const [key, value] of entries) {
-    textLines.push(`${humanizeFieldKey(key)}\t${value}\t`);
+    textLines.push(`${alertFieldLabel(key)}\t${value}\t`);
   }
   textLines.push(`Form\t${input.formType}`);
   const email = headerSafe(input.fields.email ?? "") || "New inquiry";
@@ -83,38 +132,41 @@ export function renderInquiryAlert(input: { formType: string; fields: Record<str
   };
 }
 
-export function renderInquiryAutoreply(input: { name: string }): RenderedAutoreply {
+export function renderInquiryAutoreply(input: { name: string; formType?: string }): RenderedAutoreply {
   const greeting = inquiryFirstName(input.name);
+  const copy = autoreplyCopy(input.formType ?? "");
   const html =
     `<div style="font-family:Arial,sans-serif;color:#171717;max-width:620px;line-height:1.55;">` +
     `<p>Hi ${escapeHtml(greeting)},</p>` +
-    `<p>Thanks for reaching out to AI Film Academy. We received your inquiry and will be in touch soon.</p>` +
-    `<p>If there is anything else we should know, you can reply directly to this email.</p>` +
+    `<p>${copy.lead}</p>` +
+    `<p>${copy.reply}</p>` +
     `<p style="margin-top:24px;">\u2014 AI Film Academy</p></div>`;
-  const text = [
-    `Hi ${greeting},`,
-    "Thanks for reaching out to AI Film Academy. We received your inquiry and will be in touch soon.",
-    "If there is anything else we should know, you can reply directly to this email.",
-    "\u2014 AI Film Academy",
-  ].join("\n");
+  const text = [`Hi ${greeting},`, copy.lead, copy.reply, "\u2014 AI Film Academy"].join("\n");
   return {
-    subject: INQUIRY_AUTOREPLY_SUBJECT,
+    subject: copy.subject,
     html,
     text,
     replyTo: ALERT_REPLY_TO,
   };
 }
 
-function formSummaries(inquiries: DigestInquiry[]): Array<{ formType: string; count: number }> {
-  const order: string[] = [];
-  const counts = new Map<string, number>();
-  for (const inquiry of inquiries) {
-    if (!counts.has(inquiry.formType)) order.push(inquiry.formType);
-    counts.set(inquiry.formType, (counts.get(inquiry.formType) ?? 0) + 1);
-  }
-  return order
-    .filter((formType) => (counts.get(formType) ?? 0) > 1)
-    .map((formType) => ({ formType, count: counts.get(formType) ?? 0 }));
+function digestDetails(fields: Record<string, string>): string {
+  const projectType = fields.projectType?.trim() ?? "";
+  const budget = fields.budget?.trim() ?? "";
+  const phone = fields.phone?.trim() ?? "";
+  const joined = [projectType, budget, phone ? `Phone: ${phone}` : ""].filter(Boolean).join(" \u00b7 ");
+  return joined || "\u2014";
+}
+
+function digestCategorySummary(inquiries: DigestInquiry[]): string {
+  return DIGEST_CATEGORIES
+    .map((category) => {
+      const count = inquiries.filter((inquiry) => inquiry.formType === category).length;
+      if (count < 1) return "";
+      return `${category.replace(" inquiry", "")}: ${count}`;
+    })
+    .filter(Boolean)
+    .join(" \u00b7 ");
 }
 
 function leadHtml(fields: Record<string, string>): string {
@@ -128,27 +180,23 @@ function leadHtml(fields: Record<string, string>): string {
 }
 
 /**
- * Details is an em dash. Every captured digest, including inquiries that had a topic and a message, rendered it that way.
- * A form type that appears more than once gets a "<form type>: <count>" line (the captured example was "Contact: 2").
+ * Details joins project type, budget, and phone. The category line lists Production, Events, Contact,
+ * and Free training when each exact form type has at least one inquiry.
  */
 export function renderInquiryDigest(inquiries: DigestInquiry[]): RenderedMail {
   const count = inquiries.length;
   const noun = count === 1 ? "inquiry" : "inquiries";
   const intro = `${count} valid website ${noun} since the last digest.`;
-  const summaries = formSummaries(inquiries);
-  const summaryHtml = summaries
-    .map(
-      (summary) =>
-        `<p style="font-size:16px;line-height:1.5;margin:0 0 12px;">${escapeHtml(summary.formType)}: ${summary.count}</p>`,
-    )
-    .join("");
+  const summary = digestCategorySummary(inquiries);
+  const summaryHtml = summary ? `<br>${escapeHtml(summary)}` : "";
   const bodyRows = inquiries
     .map((inquiry) => {
       const submitted = formatPacificSubmitted(new Date(inquiry.createdAt));
+      const details = digestDetails(inquiry.fields);
       return (
         `<tr><td style="${DIGEST_CELL}">${escapeHtml(inquiry.formType)}</td>` +
         `<td style="${DIGEST_CELL}">${leadHtml(inquiry.fields)}</td>` +
-        `<td style="${DIGEST_CELL}">\u2014</td>` +
+        `<td style="${DIGEST_CELL}">${escapeHtml(details)}</td>` +
         `<td style="${DIGEST_CELL}">${escapeHtml(submitted)}</td></tr>`
       );
     })
@@ -156,8 +204,7 @@ export function renderInquiryDigest(inquiries: DigestInquiry[]): RenderedMail {
   const html =
     `<div style="font-family:Arial,sans-serif;color:#171717;max-width:860px;">` +
     `<h2 style="margin:0 0 10px;">AIFA Daily Inquiry Digest</h2>` +
-    `<p style="font-size:16px;line-height:1.5;margin:0 0 18px;"><strong>${count}</strong> valid website ${noun} since the last digest.</p>` +
-    summaryHtml +
+    `<p style="font-size:16px;line-height:1.5;margin:0 0 18px;"><strong>${count}</strong> valid website ${noun} since the last digest.${summaryHtml}</p>` +
     `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:14px;">` +
     `<thead><tr>` +
     `<th align="left" style="${DIGEST_HEAD}">Form</th>` +
@@ -165,14 +212,15 @@ export function renderInquiryDigest(inquiries: DigestInquiry[]): RenderedMail {
     `<th align="left" style="${DIGEST_HEAD}">Details</th>` +
     `<th align="left" style="${DIGEST_HEAD}">Submitted</th>` +
     `</tr></thead><tbody>${bodyRows}</tbody></table></div>`;
-  const textLines = ["AIFA Daily Inquiry Digest", intro];
-  for (const summary of summaries) textLines.push(`${summary.formType}: ${summary.count}`);
+  const textLines = ["AIFA Daily Inquiry Digest", summary ? `${intro}\n${summary}` : intro];
   textLines.push("Form\tLead\tDetails\tSubmitted");
   for (const inquiry of inquiries) {
     const name = inquiry.fields.name?.trim() || "Unknown";
     const email = inquiry.fields.email?.trim() ?? "";
     const lead = email ? `${name}\n${email}` : name;
-    textLines.push(`${inquiry.formType}\t${lead}\t\u2014\t${formatPacificSubmitted(new Date(inquiry.createdAt))}`);
+    textLines.push(
+      `${inquiry.formType}\t${lead}\t${digestDetails(inquiry.fields)}\t${formatPacificSubmitted(new Date(inquiry.createdAt))}`,
+    );
   }
   return {
     subject: `AIFA Daily Inquiry Digest \u2014 ${count} new`,

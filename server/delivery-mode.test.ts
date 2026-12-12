@@ -4,6 +4,7 @@ import {
   digestRecipient,
   freeTrainingDeliveryMode,
   inquiryDeliveryMode,
+  paidPurchaseDeliveryMode,
   shadowInbox,
 } from "./delivery-mode";
 
@@ -25,6 +26,14 @@ describe("delivery mode flags", () => {
     expect(freeTrainingDeliveryMode({ AIFA_FREE_TRAINING_DELIVERY_MODE: "shadow" })).toBe("both");
     expect(freeTrainingDeliveryMode({ AIFA_FREE_TRAINING_DELIVERY_MODE: "direct" })).toBe("direct");
     expect(freeTrainingDeliveryMode({ AIFA_FREE_TRAINING_DELIVERY_MODE: "live" })).toBe("n8n");
+  });
+
+  it("keeps paid-purchase delivery on n8n unless the flag is direct", () => {
+    expect(paidPurchaseDeliveryMode({})).toBe("n8n");
+    expect(paidPurchaseDeliveryMode({ AIFA_PAID_PURCHASE_DELIVERY_MODE: "n8n" })).toBe("n8n");
+    expect(paidPurchaseDeliveryMode({ AIFA_PAID_PURCHASE_DELIVERY_MODE: " DIRECT " })).toBe("direct");
+    expect(paidPurchaseDeliveryMode({ AIFA_PAID_PURCHASE_DELIVERY_MODE: "shadow" })).toBe("n8n");
+    expect(paidPurchaseDeliveryMode({ AIFA_PAID_PURCHASE_DELIVERY_MODE: "both" })).toBe("n8n");
   });
 
   it("defaults internal recipients and refuses a shadow inbox that is not one email address", () => {

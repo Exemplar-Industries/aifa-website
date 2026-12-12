@@ -1,4 +1,7 @@
 export const FREE_VIDEO_TRAINING_GROUP_ID = "195210302806034154";
+export const PAID_ALL_MEMBERS_GROUP_ID = "185625768307459389";
+export const PAID_MONTHLY_GROUP_ID = "185625754563774181";
+export const PAID_ANNUAL_GROUP_ID = "185625758001006276";
 
 const MAILERLITE_ORIGIN = "https://connect.mailerlite.com";
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -7,8 +10,19 @@ export type MailerLiteUpsertResult =
   | { ok: true; subscriberId: string; created: boolean }
   | { ok: false; status: number };
 
+export type PaidBillingCycle = "monthly" | "annual";
+
+export type PaidMembershipAssignment =
+  | { ok: true; action: "created" | "grouped" | "skipped"; subscriberId: string | null }
+  | { ok: false; status: number };
+
 export type MailerLiteClient = {
   upsertFreeTrainingSubscriber(input: { email: string; firstName: string }): Promise<MailerLiteUpsertResult>;
+  assignPaidMembership(input: {
+    email: string;
+    name: string;
+    billingCycle: PaidBillingCycle;
+  }): Promise<PaidMembershipAssignment>;
 };
 
 type FetchResponse = { status: number; json: unknown };
@@ -21,6 +35,18 @@ function readSubscriberId(json: unknown): string | null {
   if (typeof id === "string" && id.trim()) return id.trim();
   if (typeof id === "number" && Number.isFinite(id)) return String(id);
   return null;
+}
+
+function readSubscriberStatus(json: unknown): string {
+  if (!json || typeof json !== "object") return "";
+  const data = (json as { data?: unknown }).data;
+  if (!data || typeof data !== "object") return "";
+  const status = (data as { status?: unknown }).status;
+  return typeof status === "string" ? status : "";
+}
+
+function groupAssigned(status: number): boolean {
+  return status === 200 || status === 201 || status === 204 || status === 409 || status === 422;
 }
 
 export function createMailerLiteClient(options: {
@@ -98,6 +124,54 @@ export function createMailerLiteClient(options: {
         return { ok: true, subscriberId, created };
       }
       return { ok: false, status: assigned.status };
+    },
+
+    async assignPaidMembership(input) {
+      const email = input.email.trim().toLowerCase();
+      if (input.billingCycle !== "monthly" && input.billingCycle !== "annual") {
+        return { ok: false, status: 0 };
+      }
+      const billingGroupId = input.billingCycle === "monthly" ? PAID_MONTHLY_GROUP_ID : PAID_ANNUAL_GROUP_ID;
+      const existing = await request(
+        `${MAILERLITE_ORIGIN}/api/subscribers/${encodeURIComponent(email)}`,
+        "GET",
+      );
+      const subscriberId = readSubscriberId(existing.json);
+      if (existing.status === 200 && subscriberId) {
+        if (readSubscriberStatus(existing.json) !== "active") {
+          return { ok: true, action: "skipped", subscriberId };
+        }
+        const allMembers = await request(
+          `${MAILERLITE_ORIGIN}/api/subscribers/${encodeURIComponent(subscriberId)}/groups/${encodeURIComponent(PAID_ALL_MEMBERS_GROUP_ID)}`,
+          "POST",
+          "{}",
+        );
+        if (!groupAssigned(allMembers.status)) return { ok: false, status: allMembers.status };
+        const billing = await request(
+          `${MAILERLITE_ORIGIN}/api/subscribers/${encodeURIComponent(subscriberId)}/groups/${encodeURIComponent(billingGroupId)}`,
+          "POST",
+          "{}",
+        );
+        if (!groupAssigned(billing.status)) return { ok: false, status: billing.status };
+        return { ok: true, action: "grouped", subscriberId };
+      }
+      // A failed lookup must not create the buyer: they may already be unsubscribed.
+      if (existing.status !== 404) return { ok: false, status: existing.status };
+      const created = await request(
+        `${MAILERLITE_ORIGIN}/api/subscribers`,
+        "POST",
+        JSON.stringify({
+          email,
+          fields: { name: input.name.trim() },
+          groups: [PAID_ALL_MEMBERS_GROUP_ID, billingGroupId],
+          status: "active",
+        }),
+      );
+      const createdId = readSubscriberId(created.json);
+      if ((created.status === 200 || created.status === 201) && createdId) {
+        return { ok: true, action: "created", subscriberId: createdId };
+      }
+      return { ok: false, status: created.status };
     },
   };
 }

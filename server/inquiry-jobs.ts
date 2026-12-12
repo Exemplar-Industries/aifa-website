@@ -120,7 +120,7 @@ export async function deliverStoredInquiry(row: StoredInquiry, runtime: InquiryR
     console.error("[inquiry] Auto-reply skipped because the lead email was missing.");
     return;
   }
-  const autoreply = renderInquiryAutoreply({ name: row.fields.name ?? "" });
+  const autoreply = renderInquiryAutoreply({ name: row.fields.name ?? "", formType: row.formType });
   const replyTo = singleEmail(env.AIFA_MAIL_ALERT_USER) ?? autoreply.replyTo;
   await sendClaimed(
     () => store.claimAutoreply(row.id, new Date().toISOString()),
