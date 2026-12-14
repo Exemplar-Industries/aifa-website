@@ -4,6 +4,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { build } from "vite";
 import { describe, expect, it } from "vitest";
+import { googleFontHits } from "./font-hosts.ts";
 
 const SCRIPT_TAG = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
 
@@ -178,6 +179,8 @@ describe("page shell when storage is blocked", () => {
         uncaughtStorageErrors(html).map(error => `${name}: ${error}`)
       );
       expect(failures).toEqual([]);
+      // Same build. A second Vite build in parallel pushes this test past the 5s default.
+      expect(googleFontHits([outDir])).toEqual([]);
     } finally {
       fs.rmSync(outDir, { recursive: true, force: true });
     }

@@ -1,73 +1,23 @@
 import { createServer, type Server } from "node:http";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 import express from "express";
-import { build } from "vite";
 import { describe, expect, it } from "vitest";
+import { googleFontHits, listTextFiles } from "./font-hosts.ts";
 
 /**
- * Seam: files the site ships (client, server, shared, scripts) and the production
- * client build Vite emits, then served with express.static the way dist/public is.
- * Catches a Google font host in source or in that build, a missing preload of the
- * main Latin faces, and a font file that is not actually served.
- * Misses a host assembled at runtime from fragments, and bytes inside non-text
- * media under client/public.
+ * Seam: source the site ships, plus the font files Vite copies from client/public
+ * into dist/public, served with express.static. The production bundle itself is
+ * scanned in page-shell-storage.test.ts, which already runs the one Vite build.
+ * Catches a Google font host in source, a missing preload of the main Latin faces,
+ * and a font file that is not actually served.
+ * Misses a host assembled at runtime from fragments, and bytes inside non-text media.
  */
-
-const GOOGLE_FONT_HOSTS = [
-  "fonts." + "googleapis.com",
-  "fonts." + "gstatic.com",
-];
-
-const TEXT_EXT = new Set([
-  ".html",
-  ".css",
-  ".ts",
-  ".tsx",
-  ".js",
-  ".jsx",
-  ".mjs",
-  ".cjs",
-  ".json",
-  ".svg",
-  ".md",
-]);
 
 const SOURCE_ROOTS = ["client", "server", "shared", "scripts"].map(dir =>
   path.resolve(dir)
 );
-
-function listTextFiles(dir: string, found: string[]): void {
-  if (!fs.existsSync(dir)) return;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (
-      entry.name === "node_modules" ||
-      entry.name === "dist" ||
-      entry.name === ".git"
-    )
-      continue;
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) listTextFiles(full, found);
-    else if (TEXT_EXT.has(path.extname(entry.name).toLowerCase()))
-      found.push(full);
-  }
-}
-
-function googleFontHits(roots: string[]): string[] {
-  const files: string[] = [];
-  for (const root of roots) listTextFiles(root, files);
-  const hits: string[] = [];
-  for (const file of files) {
-    const text = fs.readFileSync(file, "utf8");
-    for (const host of GOOGLE_FONT_HOSTS) {
-      if (text.includes(host))
-        hits.push(`${path.relative(process.cwd(), file)} (${host})`);
-    }
-  }
-  return hits;
-}
 
 function localFontStylesheets(roots: string[]): string[] {
   const files: string[] = [];
@@ -178,40 +128,24 @@ describe("self-hosted fonts", () => {
   it("keeps visitor font requests on this origin and serves the files", async () => {
     expect(googleFontHits(SOURCE_ROOTS)).toEqual([]);
 
-    const fontsDir = path.resolve("client/public/fonts");
-    expect(fs.existsSync(fontsDir), "client/public/fonts").toBe(true);
+    const publicDir = path.resolve("client/public");
+    expect(
+      fs.existsSync(path.join(publicDir, "fonts")),
+      "client/public/fonts"
+    ).toBe(true);
 
-    const publicDir = fs.mkdtempSync(
-      path.join(os.tmpdir(), "aifa-font-public-")
+    const indexHtml = fs.readFileSync(
+      path.resolve("client/index.html"),
+      "utf8"
     );
-    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "aifa-font-build-"));
-    fs.cpSync(fontsDir, path.join(publicDir, "fonts"), { recursive: true });
+    const sheets = localFontStylesheets(SOURCE_ROOTS);
+    expect(sheets.length).toBeGreaterThan(0);
+    expect(indexHtml).toContain('href="/fonts/');
 
     let server: { base: string; close: () => Promise<void> } | undefined;
     try {
-      await build({
-        configFile: path.resolve("vite.config.ts"),
-        mode: "production",
-        publicDir,
-        build: { outDir, emptyOutDir: true },
-        logLevel: "error",
-      });
-      expect(googleFontHits([outDir])).toEqual([]);
-
-      const builtIndex = fs.readFileSync(
-        path.join(outDir, "index.html"),
-        "utf8"
-      );
-      const sheets = [
-        ...new Set([
-          ...localFontStylesheets(SOURCE_ROOTS),
-          ...localFontStylesheets([outDir]),
-        ]),
-      ];
-      expect(sheets.length).toBeGreaterThan(0);
-      expect(builtIndex).toContain('href="/fonts/');
-
-      server = await serveStatic(outDir);
+      // Vite copies client/public into dist/public unchanged. Serve that tree.
+      server = await serveStatic(publicDir);
       const cssParts: string[] = [];
       for (const href of sheets) {
         const res = await fetch(`${server.base}${href}`);
@@ -240,7 +174,7 @@ describe("self-hosted fonts", () => {
         ).toBe(true);
       }
 
-      const preloads = preloadHrefs(builtIndex);
+      const preloads = preloadHrefs(indexHtml);
       expect(
         preloads.every(
           href => href.startsWith("/fonts/") && href.endsWith(".woff2")
@@ -276,8 +210,6 @@ describe("self-hosted fonts", () => {
       }
     } finally {
       await server?.close();
-      fs.rmSync(publicDir, { recursive: true, force: true });
-      fs.rmSync(outDir, { recursive: true, force: true });
     }
-  }, 120_000);
+  });
 });
