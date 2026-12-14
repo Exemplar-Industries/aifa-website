@@ -179,10 +179,13 @@ describe("page shell when storage is blocked", () => {
         uncaughtStorageErrors(html).map(error => `${name}: ${error}`)
       );
       expect(failures).toEqual([]);
-      // Same build. A second Vite build in parallel pushes this test past the 5s default.
       expect(googleFontHits([outDir])).toEqual([]);
     } finally {
       fs.rmSync(outDir, { recursive: true, force: true });
     }
-  });
+    // The production Vite build is the work. On green main run 49217230929 it took
+    // 4296ms. On dce4355 CI killed it at Vitest's 5000ms default (reported 5458ms)
+    // before these expects ran. Node 22.23.5, pnpm 10.4.1, and the frozen lockfile
+    // were the same. 20s is headroom for that build, not a looser assertion.
+  }, 20_000);
 });
