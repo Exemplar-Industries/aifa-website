@@ -181,13 +181,14 @@ async function forwardToN8n(
     const response = await fetch(webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      // The site already verified the Turnstile token. Forwarding it makes n8n
+      // spend that single-use token and reject the signup.
       body: JSON.stringify({
         firstName: payload.firstName,
         email: payload.email,
         source: payload.source,
         group: payload.group,
         marketingConsent: payload.marketingConsent,
-        turnstileToken: payload.turnstileToken,
         companyWebsite: payload.companyWebsite,
         submittedAt: payload.submittedAt,
         elapsedMs: payload.elapsedMs,
@@ -195,7 +196,11 @@ async function forwardToN8n(
       signal: AbortSignal.timeout(N8N_TIMEOUT_MS),
     });
     if (!response.ok) {
-      console.error(`[free-training] Webhook forwarding failed with status ${response.status}`);
+      if (response.status === 400) {
+        console.error("[free-training] n8n rejected the signup with status 400");
+      } else {
+        console.error(`[free-training] Webhook forwarding failed with status ${response.status}`);
+      }
       return { ok: false, status: 502, error: "We could not send your request right now. Please try again shortly." };
     }
     return { ok: true };
