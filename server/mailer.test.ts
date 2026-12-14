@@ -83,4 +83,104 @@ describe("inquiry mailer", () => {
     ]);
     expect(sent[0]?.subject).not.toMatch(/[\r\n]/);
   });
+
+  it("builds the Gmail SMTP config and sends alert, auto-reply, and digest through jsonTransport", async () => {
+    const realCreateTransport = nodemailer.createTransport.bind(nodemailer);
+    const seen: unknown[] = [];
+    const sent: Array<Record<string, unknown>> = [];
+    vi.spyOn(nodemailer, "createTransport").mockImplementation((options) => {
+      seen.push(structuredClone(options));
+      const transport = realCreateTransport({ jsonTransport: true });
+      const sendMail = transport.sendMail.bind(transport);
+      transport.sendMail = async (message) => {
+        const info = await sendMail(message);
+        const raw = typeof info.message === "string" ? info.message : String(info.message);
+        sent.push(JSON.parse(raw) as Record<string, unknown>);
+        return info;
+      };
+      return transport;
+    });
+
+    const mailer = createInquiryMailer({
+      AIFA_MAIL_ALERT_USER: "brandon@aifilmacademy.com",
+      AIFA_MAIL_ALERT_PASSWORD: "alert-shape-pass",
+      AIFA_MAIL_LLC_USER: "llcexemplar@gmail.com",
+      AIFA_MAIL_LLC_PASSWORD: "digest-shape-pass",
+    });
+    expect(mailer).not.toBeNull();
+
+    await mailer!.sendAlert({
+      to: "brandon@aifilmacademy.com",
+      subject: "Inquiry alert",
+      html: "<p>Alert</p>",
+      text: "Alert",
+    });
+    await mailer!.sendAlert({
+      to: "lead@example.com",
+      subject: "Inquiry auto-reply",
+      html: "<p>Auto-reply</p>",
+      text: "Auto-reply",
+      replyTo: "brandon@aifilmacademy.com",
+    });
+    await mailer!.sendDigest({
+      to: "brandon@aifilmacademy.com",
+      subject: "Inquiry digest",
+      html: "<p>Digest</p>",
+      text: "Digest",
+    });
+
+    expect(seen).toEqual([
+      {
+        host: "smtp.gmail.com",
+        port: 465,
+        secure: true,
+        auth: { user: "brandon@aifilmacademy.com", pass: "alert-shape-pass" },
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 10_000,
+      },
+      {
+        host: "smtp.gmail.com",
+        port: 465,
+        secure: true,
+        auth: { user: "llcexemplar@gmail.com", pass: "digest-shape-pass" },
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 10_000,
+      },
+    ]);
+    expect(
+      sent.map((message) => ({
+        from: message.from,
+        to: message.to,
+        subject: message.subject,
+        html: message.html,
+        replyTo: message.replyTo,
+      })),
+    ).toEqual([
+      {
+        from: { address: "brandon@aifilmacademy.com", name: "AI Film Academy" },
+        to: [{ address: "brandon@aifilmacademy.com", name: "" }],
+        subject: "Inquiry alert",
+        html: "<p>Alert</p>",
+        replyTo: undefined,
+      },
+      {
+        from: { address: "brandon@aifilmacademy.com", name: "AI Film Academy" },
+        to: [{ address: "lead@example.com", name: "" }],
+        subject: "Inquiry auto-reply",
+        html: "<p>Auto-reply</p>",
+        replyTo: [{ address: "brandon@aifilmacademy.com", name: "" }],
+      },
+      {
+        from: { address: "llcexemplar@gmail.com", name: "Brandon P" },
+        to: [{ address: "brandon@aifilmacademy.com", name: "" }],
+        subject: "Inquiry digest",
+        html: "<p>Digest</p>",
+        replyTo: undefined,
+      },
+    ]);
+    expect(JSON.stringify(sent)).not.toContain("alert-shape-pass");
+    expect(JSON.stringify(sent)).not.toContain("digest-shape-pass");
+  });
 });
