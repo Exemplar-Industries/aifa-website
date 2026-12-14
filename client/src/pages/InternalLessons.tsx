@@ -25,7 +25,7 @@ export default function InternalLessons() {
   if (!unlocked) {
     return (
       <div style={{ background: "#0a0a0a", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "Montserrat, sans-serif" }}>
-        <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet" />
+        <link href="/fonts/montserrat.css" rel="stylesheet" />
         <div style={{ textAlign: "center", width: 320 }}>
           <div style={{ color: "#E31E24", fontSize: 11, fontWeight: 700, letterSpacing: 5, marginBottom: 16 }}>AI FILM ACADEMY</div>
           <div style={{ color: "#fff", fontSize: 22, fontWeight: 900, letterSpacing: 2, marginBottom: 32 }}>INTERNAL ACCESS</div>
@@ -48,7 +48,7 @@ export default function InternalLessons() {
 
   return (
     <div style={{ background: "#0a0a0a", minHeight: "100vh", fontFamily: "Montserrat, sans-serif", color: "#fff", padding: "60px 48px", maxWidth: 860, margin: "0 auto" }}>
-      <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet" />
+      <link href="/fonts/montserrat.css" rel="stylesheet" />
       <div style={{ color: "#E31E24", fontSize: 11, fontWeight: 700, letterSpacing: 5, marginBottom: 8 }}>INTERNAL</div>
       <div style={{ fontSize: 28, fontWeight: 900, letterSpacing: 2, marginBottom: 48 }}>LESSON LIBRARY</div>
       <div style={{ display: "flex", flexDirection: "column" }}>
