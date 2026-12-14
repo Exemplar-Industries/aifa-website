@@ -210,7 +210,7 @@ export default function SlideViewer() {
 
   return (
     <>
-      <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet" />
+      <link href="/fonts/montserrat.css" rel="stylesheet" />
       <style>{`html, body, #root { height: 100%; overflow: hidden; margin: 0; padding: 0; }`}</style>
 
       <div style={{ height: "100vh", display: "flex", flexDirection: "column", background: "#0a0a0a", fontFamily: "Montserrat, sans-serif", overflow: "hidden" }}>
