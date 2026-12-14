@@ -44,11 +44,11 @@ describe("free training delivery modes", () => {
     resetFreeTrainingRateLimits();
   });
 
-  async function post(env: NodeJS.ProcessEnv, mailerlite?: MailerLiteClient, webhookStatus = 200) {
+  async function post(env: NodeJS.ProcessEnv, mailerlite?: MailerLiteClient, webhookStatus = 200, webhookBody = "{}") {
     resetFreeTrainingRateLimits();
     vi.restoreAllMocks();
     outbound.mockReset();
-    outbound.mockResolvedValue(new Response("{}", { status: webhookStatus }));
+    outbound.mockResolvedValue(new Response(webhookBody, { status: webhookStatus }));
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.includes("127.0.0.1") || url.includes("localhost")) return originalFetch(input, init);
@@ -67,7 +67,7 @@ describe("free training delivery modes", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(validBody()),
     });
-    const json = (await response.json()) as { success: boolean };
+    const json = (await response.json()) as { success: boolean; error?: string };
     return { status: response.status, json, error };
   }
 
@@ -150,5 +150,24 @@ describe("free training delivery modes", () => {
     expect(missing.status).toBe(503);
     expect(missing.error.mock.calls.flat().join(" ")).toContain("MAILERLITE_API_TOKEN is not set");
     expect(missing.error.mock.calls.flat().join(" ")).not.toContain(TOKEN);
+  });
+
+  it("returns 502 when n8n rejects the signup with 400 and does not mention Turnstile", async () => {
+    const result = await post(
+      { AIFA_FREE_TRAINING_WEBHOOK_URL: "https://webhook.test/free-training" },
+      undefined,
+      400,
+      JSON.stringify({ error: "Turnstile verification failed", turnstileToken: "token-ada" }),
+    );
+    expect(result.status).toBe(502);
+    expect(result.json).toEqual({
+      success: false,
+      error: "We could not send your request right now. Please try again shortly.",
+    });
+    expect(JSON.stringify(result.json)).not.toMatch(/turnstile|verification/i);
+    const logged = result.error.mock.calls.map((call) => call.map(String).join(" ")).join("\n");
+    expect(logged).toContain("[free-training] n8n rejected the signup with status 400");
+    expect(logged).not.toContain("token-ada");
+    expect(logged).not.toMatch(/turnstile/i);
   });
 });

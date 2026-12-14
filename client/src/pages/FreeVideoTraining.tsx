@@ -4,8 +4,9 @@
  * v6 — animation fix, S3 headline, mobile
  */
 
-import { useState, useCallback } from "react";
-import Turnstile from "@/components/Turnstile";
+import { useState, useCallback, useRef } from "react";
+import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
+import { settleFreeTrainingSubmit } from "./freeTrainingSubmit";
 
 const FORM_WEBHOOK_URL = "/api/free-training";
 const HEADSHOT_URL = "https://files.manuscdn.com/user_upload_by_module/session_file/310419663032668673/WKJclrZibZNeINxP.jpeg";
@@ -48,6 +49,8 @@ function HeroForm() {
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [companyWebsite, setCompanyWebsite] = useState("");
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState("");
+  const turnstileRef = useRef<TurnstileHandle>(null);
   const [formStartedAt] = useState(() => Date.now());
 
   const handleSubmit = useCallback(
@@ -57,41 +60,46 @@ function HeroForm() {
       const name = firstName.trim();
       const emailVal = email.trim().toLowerCase();
       if (!name || !emailVal || !marketingConsent) return;
-      if (!turnstileToken) {
+      const result = await settleFreeTrainingSubmit({
+        turnstileToken,
+        resetTurnstile: () => {
+          setTurnstileToken(null);
+          turnstileRef.current?.reset();
+        },
+        post: () => {
+          setFormState("loading");
+          return fetch(FORM_WEBHOOK_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              firstName: name,
+              email: emailVal,
+              source: "free_video_training",
+              group: "Free Video Training",
+              marketingConsent: true,
+              turnstileToken,
+              companyWebsite,
+              submittedAt: new Date().toISOString(),
+              elapsedMs: Date.now() - formStartedAt,
+            }),
+          });
+        },
+      });
+      if (!result.ok) {
+        setErrorMessage(result.message);
         setFormState("error");
         return;
       }
-      setFormState("loading");
-      try {
-        const response = await fetch(FORM_WEBHOOK_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            firstName: name,
-            email: emailVal,
-            source: "free_video_training",
-            group: "Free Video Training",
-            marketingConsent: true,
-            turnstileToken,
-            companyWebsite,
-            submittedAt: new Date().toISOString(),
-            elapsedMs: Date.now() - formStartedAt,
-          }),
+      window.gtag?.("event", "aifa_free_training_submit_success", {
+        form_location: "free_video_training",
+      });
+      if (typeof window.fbq === "function") {
+        window.fbq("track", "Lead", {
+          content_name: "Free Video Training",
+          content_category: "free_training_signup",
         });
-        if (!response.ok) throw new Error(`Submission failed with status ${response.status}`);
-        window.gtag?.("event", "aifa_free_training_submit_success", {
-          form_location: "free_video_training",
-        });
-        if (typeof window.fbq === "function") {
-          window.fbq("track", "Lead", {
-            content_name: "Free Video Training",
-            content_category: "free_training_signup",
-          });
-        }
-        setFormState("success");
-      } catch {
-        setFormState("error");
       }
+      setFormState("success");
     },
     [formState, firstName, email, marketingConsent, turnstileToken, companyWebsite, formStartedAt]
   );
@@ -157,7 +165,7 @@ function HeroForm() {
           <input type="checkbox" checked={marketingConsent} onChange={(e) => setMarketingConsent(e.target.checked)} required />
           <span>I agree to receive the free training and occasional AI Film Academy emails. I can unsubscribe anytime.</span>
         </label>
-        <Turnstile action="free-training-signup" theme="dark" onTokenChange={setTurnstileToken} />
+        <Turnstile ref={turnstileRef} action="free-training-signup" theme="dark" onTokenChange={setTurnstileToken} />
         <button
           type="submit"
           disabled={formState === "loading"}
@@ -177,7 +185,7 @@ function HeroForm() {
           {formState === "loading" ? "Sending..." : "Send Me the Free Training ✅"}
         </button>
         {formState === "error" && (
-          <p style={{ color: "#f87171", fontSize: "0.8rem", textAlign: "center", margin: 0 }}>Please complete the security check and try again.</p>
+          <p style={{ color: "#f87171", fontSize: "0.8rem", textAlign: "center", margin: 0 }}>{errorMessage}</p>
         )}
       </div>
     </form>
@@ -502,6 +510,8 @@ function AboutAndForm() {
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [companyWebsite, setCompanyWebsite] = useState("");
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState("");
+  const turnstileRef = useRef<TurnstileHandle>(null);
   const [formStartedAt] = useState(() => Date.now());
 
   const handleSubmit = useCallback(
@@ -511,41 +521,46 @@ function AboutAndForm() {
       const name = firstName.trim();
       const emailVal = email.trim().toLowerCase();
       if (!name || !emailVal || !marketingConsent) return;
-      if (!turnstileToken) {
+      const result = await settleFreeTrainingSubmit({
+        turnstileToken,
+        resetTurnstile: () => {
+          setTurnstileToken(null);
+          turnstileRef.current?.reset();
+        },
+        post: () => {
+          setFormState("loading");
+          return fetch(FORM_WEBHOOK_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              firstName: name,
+              email: emailVal,
+              source: "free_video_training",
+              group: "Free Video Training",
+              marketingConsent: true,
+              turnstileToken,
+              companyWebsite,
+              submittedAt: new Date().toISOString(),
+              elapsedMs: Date.now() - formStartedAt,
+            }),
+          });
+        },
+      });
+      if (!result.ok) {
+        setErrorMessage(result.message);
         setFormState("error");
         return;
       }
-      setFormState("loading");
-      try {
-        const response = await fetch(FORM_WEBHOOK_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            firstName: name,
-            email: emailVal,
-            source: "free_video_training",
-            group: "Free Video Training",
-            marketingConsent: true,
-            turnstileToken,
-            companyWebsite,
-            submittedAt: new Date().toISOString(),
-            elapsedMs: Date.now() - formStartedAt,
-          }),
+      window.gtag?.("event", "aifa_free_training_submit_success", {
+        form_location: "free_video_training",
+      });
+      if (typeof window.fbq === "function") {
+        window.fbq("track", "Lead", {
+          content_name: "Free Video Training",
+          content_category: "free_training_signup",
         });
-        if (!response.ok) throw new Error(`Submission failed with status ${response.status}`);
-        window.gtag?.("event", "aifa_free_training_submit_success", {
-          form_location: "free_video_training",
-        });
-        if (typeof window.fbq === "function") {
-          window.fbq("track", "Lead", {
-            content_name: "Free Video Training",
-            content_category: "free_training_signup",
-          });
-        }
-        setFormState("success");
-      } catch {
-        setFormState("error");
       }
+      setFormState("success");
     },
     [formState, firstName, email, marketingConsent, turnstileToken, companyWebsite, formStartedAt]
   );
@@ -740,7 +755,7 @@ function AboutAndForm() {
                   <input type="checkbox" checked={marketingConsent} onChange={(e) => setMarketingConsent(e.target.checked)} required />
                   <span>I agree to receive the free training and occasional AI Film Academy emails. I can unsubscribe anytime.</span>
                 </label>
-                <Turnstile action="free-training-signup" theme="light" onTokenChange={setTurnstileToken} />
+                <Turnstile ref={turnstileRef} action="free-training-signup" theme="light" onTokenChange={setTurnstileToken} />
                 <button
                   type="submit"
                   disabled={formState === "loading"}
@@ -769,7 +784,7 @@ function AboutAndForm() {
                       margin: 0,
                     }}
                   >
-                    Please complete the security check and try again.
+                    {errorMessage}
                   </p>
                 )}
               </div>

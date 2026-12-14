@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 
 const TURNSTILE_SITE_KEY = "0x4AAAAAAEXW8BXlu8KssH7k";
 const TURNSTILE_SCRIPT_ID = "cloudflare-turnstile-script";
@@ -19,6 +19,11 @@ type TurnstileApi = {
     },
   ) => TurnstileWidgetId;
   remove: (widgetId: TurnstileWidgetId) => void;
+  reset: (widgetId?: TurnstileWidgetId) => void;
+};
+
+export type TurnstileHandle = {
+  reset: () => void;
 };
 
 declare global {
@@ -54,9 +59,21 @@ type TurnstileProps = {
   onTokenChange: (token: string | null) => void;
 };
 
-export default function Turnstile({ action, theme = "auto", onTokenChange }: TurnstileProps) {
+const Turnstile = forwardRef<TurnstileHandle, TurnstileProps>(function Turnstile(
+  { action, theme = "auto", onTokenChange },
+  ref,
+) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<TurnstileWidgetId | null>(null);
+
+  useImperativeHandle(ref, () => ({
+    reset() {
+      const widgetId = widgetIdRef.current;
+      if (widgetId !== null && window.turnstile) {
+        window.turnstile.reset(widgetId);
+      }
+    },
+  }), []);
 
   useEffect(() => {
     let mounted = true;
@@ -86,4 +103,6 @@ export default function Turnstile({ action, theme = "auto", onTokenChange }: Tur
   }, [action, onTokenChange, theme]);
 
   return <div ref={containerRef} aria-label="Bot verification" style={{ minHeight: "65px" }} />;
-}
+});
+
+export default Turnstile;

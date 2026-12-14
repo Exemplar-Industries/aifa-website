@@ -107,17 +107,18 @@ describe("POST /api/free-training", () => {
     expect(outbound).toHaveBeenCalledTimes(1);
     const [url, init] = outbound.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://webhook.test/free-training");
-    expect(JSON.parse(String(init.body))).toEqual({
+    const forwarded = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(forwarded).toEqual({
       firstName: "Ada",
       email: "ada@example.com",
       source: "free_video_training",
       group: "Free Video Training",
       marketingConsent: true,
-      turnstileToken: "token-ada",
       companyWebsite: "",
       submittedAt: "2026-11-26T17:00:00.000Z",
       elapsedMs: 4000,
     });
+    expect(forwarded).not.toHaveProperty("turnstileToken");
   });
 
   it("returns 503 and logs an error when the free training webhook URL is not configured", async () => {
@@ -245,6 +246,11 @@ describe("POST /api/free-training", () => {
     expect(verifyBody.get("response")).toBe("site-token");
     // The leftmost X-Forwarded-For value is caller-controlled; the proxy-added one is used.
     expect(verifyBody.get("remoteip")).toBe("10.0.0.1");
+
+    const forwardCall = outbound.mock.calls.find(([url]) => !String(url).includes("siteverify"));
+    expect(forwardCall).toBeTruthy();
+    const forwarded = JSON.parse(String((forwardCall![1] as RequestInit).body)) as Record<string, unknown>;
+    expect(forwarded).not.toHaveProperty("turnstileToken");
   });
 
   it("rejects a missing or invalid Turnstile token when the secret is set", async () => {
