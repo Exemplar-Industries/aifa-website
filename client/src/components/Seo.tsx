@@ -1,5 +1,12 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
+import {
+  ANIMATED_TRAILER_PITCH_DECK_DESCRIPTION,
+  ANIMATED_TRAILER_PITCH_DECK_JSON_LD,
+  ANIMATED_TRAILER_PITCH_DECK_PATH,
+  ANIMATED_TRAILER_PITCH_DECK_TITLE,
+  ANIMATED_TRAILER_PITCH_DECK_URL,
+} from "@shared/animated-trailer-pitch-deck";
 
 declare global {
   interface Window {
@@ -99,6 +106,10 @@ const ROUTE_SEO: Record<string, SeoPage> = {
     title: "Animation for Authors: Trailers and Pitch Decks | AI Film Academy",
     description:
       "For authors and book buyers: an animated pitch trailer for a book, character sheets, a storyboard, a lookbook, and a pitch deck for studio presentations.",
+  },
+  [ANIMATED_TRAILER_PITCH_DECK_PATH]: {
+    title: ANIMATED_TRAILER_PITCH_DECK_TITLE,
+    description: ANIMATED_TRAILER_PITCH_DECK_DESCRIPTION,
   },
   "/consulting": {
     title: "AI Filmmaking Consulting | AI Film Academy",
@@ -230,6 +241,8 @@ function setLink(selector: string, attributes: Record<string, string>) {
 }
 
 function getStructuredData(canonicalUrl: string, page: SeoPage) {
+  if (canonicalUrl === ANIMATED_TRAILER_PITCH_DECK_URL) return ANIMATED_TRAILER_PITCH_DECK_JSON_LD;
+
   const organization = {
     "@type": "Organization",
     "@id": `${SITE_ORIGIN}/#organization`,

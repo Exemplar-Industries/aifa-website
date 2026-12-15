@@ -15,6 +15,12 @@ import fs from "fs";
 import { staticAssetHeaders } from "./static-cache";
 import { securityHeaders } from "./security-headers";
 import { withCrawlFallback } from "./seo-fallback";
+import {
+  ANIMATED_TRAILER_PITCH_DECK_DESCRIPTION,
+  ANIMATED_TRAILER_PITCH_DECK_JSON_LD,
+  ANIMATED_TRAILER_PITCH_DECK_PATH,
+  ANIMATED_TRAILER_PITCH_DECK_TITLE,
+} from "../shared/animated-trailer-pitch-deck.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -481,6 +487,10 @@ const SEO_PUBLIC_PAGES: Record<string, ServerSeoPage> = {
     title: "Animation for Authors: Trailers and Pitch Decks | AI Film Academy",
     description: "For authors and book buyers: an animated pitch trailer for a book, character sheets, a storyboard, a lookbook, and a pitch deck for studio presentations.",
   },
+  [ANIMATED_TRAILER_PITCH_DECK_PATH]: {
+    title: ANIMATED_TRAILER_PITCH_DECK_TITLE,
+    description: ANIMATED_TRAILER_PITCH_DECK_DESCRIPTION,
+  },
   "/consulting": {
     title: "AI Filmmaking Consulting | AI Film Academy",
     description: "Get focused AI filmmaking consulting for creative workflow, production strategy, tools, and portfolio-ready execution.",
@@ -632,7 +642,9 @@ export function routeSeoHead(pathname: string): string {
   const canonicalUrl = `${SEO_SITE_ORIGIN}${canonicalPath === "/" ? "/" : canonicalPath}`;
   const robots = page.noindex ? "noindex,follow" : "index,follow";
   const ogType = page.schema === "article" ? "article" : "website";
-  const structuredData = buildRouteStructuredData(canonicalUrl, page);
+  const structuredData = normalizedPath === ANIMATED_TRAILER_PITCH_DECK_PATH
+    ? JSON.stringify(ANIMATED_TRAILER_PITCH_DECK_JSON_LD).replace(/</g, "\\u003c")
+    : buildRouteStructuredData(canonicalUrl, page);
   return [
     `<title>${escapeSeoHtml(page.title)}</title>`,
     `<meta name="description" content="${escapeSeoHtml(page.description)}" />`,
@@ -650,6 +662,59 @@ export function routeSeoHead(pathname: string): string {
     `<meta name="twitter:image" content="${SEO_DEFAULT_IMAGE}" />`,
     `<script id="aifa-seo-structured-data" type="application/ld+json">${structuredData}</script>`,
   ].join("\n    ");
+}
+
+const SPA_DOCUMENT_PATHS = new Set([
+  "/",
+  "/faq",
+  "/showcase",
+  "/connect",
+  "/consulting",
+  "/certification",
+  "/certification-status",
+  "/internal/lessons",
+  "/free-video-training",
+  "/resources",
+  "/resources/workflows/how-to-make-an-ai-film",
+  "/resources/workflows/ai-character-consistency",
+  "/resources/templates/ai-storyboard-template",
+  "/membership/success",
+  "/refund-policy",
+  "/terms",
+  "/privacy",
+  "/contact",
+  "/productions",
+  "/work-with-brandon",
+  ANIMATED_TRAILER_PITCH_DECK_PATH,
+  "/cref",
+  "/genjam/character-sheet",
+  "/genjam/submit",
+  "/genjam/better-youth-timer",
+  "/genjam/better-youth-0829",
+  "/events",
+  "/404",
+]);
+
+function isSpaDocumentPath(pathname: string): boolean {
+  const normalized = pathname === "/" ? "/" : pathname.replace(/\/+$/, "") || "/";
+  if (SPA_DOCUMENT_PATHS.has(normalized)) return true;
+  if (normalized.startsWith("/lessons/") && normalized.length > "/lessons/".length) return true;
+  if (normalized === "/internal/slide-archive" || normalized.startsWith("/internal/slide-archive/")) return true;
+  return false;
+}
+
+/** Serves the React shell with this request's title, canonical, and JSON-LD already in the HTML. */
+export function attachSpaDocuments(app: express.Express, indexTemplate: string): void {
+  app.get("*", (req, res) => {
+    const known = isSpaDocumentPath(req.path);
+    const withHead = indexTemplate.replace(
+      /<!-- AIFA_SEO_HEAD_START -->[\s\S]*?<!-- AIFA_SEO_HEAD_END -->/,
+      `<!-- AIFA_SEO_HEAD_START -->\n    ${routeSeoHead(req.path)}\n    <!-- AIFA_SEO_HEAD_END -->`
+    );
+    const { page: seoPage } = resolveSeoPage(req.path);
+    const pageHtml = known && !seoPage.noindex ? withCrawlFallback(withHead, seoPage) : withHead;
+    res.status(known ? 200 : 404).type("html").send(pageHtml);
+  });
 }
 
 // ─── SERVER ───────────────────────────────────────────────────────────────────
@@ -1149,55 +1214,8 @@ async function startServer() {
   // Keep asset responses static, while route documents receive canonical metadata before JavaScript executes.
   app.use(express.static(staticPath, { index: false, setHeaders: staticAssetHeaders }));
 
-  const KNOWN_SPA_PATHS = new Set([
-    "/",
-    "/faq",
-    "/showcase",
-    "/connect",
-    "/consulting",
-    "/certification",
-    "/certification-status",
-    "/internal/lessons",
-    "/free-video-training",
-    "/resources",
-    "/resources/workflows/how-to-make-an-ai-film",
-    "/resources/workflows/ai-character-consistency",
-    "/resources/templates/ai-storyboard-template",
-    "/membership/success",
-    "/refund-policy",
-    "/terms",
-    "/privacy",
-    "/contact",
-    "/productions",
-    "/work-with-brandon",
-    "/cref",
-    "/genjam/character-sheet",
-    "/genjam/submit",
-    "/genjam/better-youth-timer",
-    "/genjam/better-youth-0829",
-    "/events",
-    "/404",
-  ]);
-
-  function isKnownSpaPath(pathname: string): boolean {
-    const normalized = pathname === "/" ? "/" : pathname.replace(/\/+$/, "") || "/";
-    if (KNOWN_SPA_PATHS.has(normalized)) return true;
-    if (normalized.startsWith("/lessons/") && normalized.length > "/lessons/".length) return true;
-    if (normalized === "/internal/slide-archive" || normalized.startsWith("/internal/slide-archive/")) return true;
-    return false;
-  }
-
-  app.get("*", (req, res) => {
-    const known = isKnownSpaPath(req.path);
-    const withHead = indexTemplate.replace(
-      /<!-- AIFA_SEO_HEAD_START -->[\s\S]*?<!-- AIFA_SEO_HEAD_END -->/,
-      `<!-- AIFA_SEO_HEAD_START -->\n    ${routeSeoHead(req.path)}\n    <!-- AIFA_SEO_HEAD_END -->`
-    );
-    // Indexable pages also get a plain-HTML heading, summary and links for crawlers that do not run JavaScript.
-    const { page: seoPage } = resolveSeoPage(req.path);
-    const pageHtml = known && !seoPage.noindex ? withCrawlFallback(withHead, seoPage) : withHead;
-    res.status(known ? 200 : 404).type("html").send(pageHtml);
-  });
+  // Indexable pages also get a plain-HTML heading, summary and links for crawlers that do not run JavaScript.
+  attachSpaDocuments(app, indexTemplate);
 
 
   const port = process.env.PORT || 3000;

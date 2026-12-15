@@ -24,6 +24,7 @@ const Terms = lazy(() => import("./pages/Terms"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Contact = lazy(() => import("./pages/Contact"));
 const Productions = lazy(() => import("./pages/Productions"));
+const AnimatedTrailerPitchDeck = lazy(() => import("./pages/AnimatedTrailerPitchDeck"));
 const WorkWithBrandon = lazy(() => import("./pages/WorkWithBrandon"));
 const Showcase = lazy(() => import("./pages/Showcase"));
 const BetterYouthGenJam = lazy(() => import("./pages/BetterYouthGenJam"));
@@ -124,6 +125,7 @@ function Router() {
       <Route path={"/work-with-us"}><Redirect to="/work-with-brandon" /></Route>
       <Route path={"/work-with-brandon"} component={WorkWithBrandon} />
       <Route path={"/productions"} component={Productions} />
+      <Route path={"/animation/animated-trailer-pitch-deck"} component={AnimatedTrailerPitchDeck} />
       <Route path={"/education-events"}><Redirect to="/work-with-brandon" /></Route>
       <Route path={"/events"}><Redirect to="/" /></Route>
       <Route path={"/genjam-freebie"}><Redirect to="/" /></Route>
