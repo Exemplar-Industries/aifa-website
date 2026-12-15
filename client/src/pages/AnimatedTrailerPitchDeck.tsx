@@ -43,33 +43,6 @@ const STEPS = [
   },
 ];
 
-const QUESTIONS = [
-  {
-    question: "What is an animated pitch trailer?",
-    answer: "It's a short animated film, usually 2 to 3 minutes, made to pitch a story to studios, producers or publishers. It shows your characters and world in motion instead of only describing them.",
-  },
-  {
-    question: "Do I need a finished script?",
-    answer: "No. Your book, manuscript or series idea is enough to start. We write the trailer script together in the first stage.",
-  },
-  {
-    question: "Why do character sheets and the storyboard come before animation?",
-    answer: "Because they keep the characters and shots consistent. Once the designs and the storyboard are approved, the animation follows a plan you already signed off on.",
-  },
-  {
-    question: "How many revisions do I get?",
-    answer: "Each trailer stage gets an initial draft and two rounds of revisions, with your approval before moving forward.",
-  },
-  {
-    question: "Can I get the pitch deck without the trailer?",
-    answer: "The pitch deck is an optional add-on to the animated trailer, and it's designed to match the trailer. If you have a different need, tell me on the inquiry form and I'll let you know what fits.",
-  },
-  {
-    question: "How long does it take?",
-    answer: "It depends on the scope. I'll confirm the timeline with you before work begins.",
-  },
-];
-
 export default function AnimatedTrailerPitchDeck() {
   return (
     <main className="trailer-page">
@@ -97,10 +70,9 @@ export default function AnimatedTrailerPitchDeck() {
         .trailer-list { max-width: 760px; margin: 1.6rem auto 0; display: grid; gap: .85rem; padding: 0; list-style: none; }
         .trailer-list li { padding: 1rem 1.15rem 1rem 1.2rem; border: 1px solid rgba(255,255,255,.18); border-left: 3px solid var(--afa-red); border-radius: 10px; background: rgba(255,255,255,.04); color: rgba(255,255,255,.92); font-size: 1.08rem; line-height: 1.5; font-weight: 650; }
         .trailer-steps { display: grid; gap: 1rem; margin-top: 2rem; }
-        .trailer-step, .trailer-faq { border: 1px solid rgba(255,255,255,.18); border-radius: 14px; background: linear-gradient(110deg, color-mix(in srgb, var(--afa-red) 12%, transparent), rgba(255,255,255,.025)); padding: clamp(1.4rem, 3vw, 2rem); }
-        .trailer-step h3, .trailer-faq h3 { margin: 0 0 .7rem; font-family: 'Bebas Neue', sans-serif; font-size: clamp(2rem, 4vw, 2.8rem); letter-spacing: .03em; line-height: .95; text-transform: uppercase; }
-        .trailer-step p, .trailer-faq p { margin: 0; color: rgba(255,255,255,.9); font-size: clamp(1.05rem, 1.5vw, 1.18rem); line-height: 1.6; font-weight: 650; }
-        .trailer-faqs { display: grid; gap: 1rem; margin-top: 2rem; }
+        .trailer-step { border: 1px solid rgba(255,255,255,.18); border-radius: 14px; background: linear-gradient(110deg, color-mix(in srgb, var(--afa-red) 12%, transparent), rgba(255,255,255,.025)); padding: clamp(1.4rem, 3vw, 2rem); }
+        .trailer-step h3 { margin: 0 0 .7rem; font-family: 'Bebas Neue', sans-serif; font-size: clamp(2rem, 4vw, 2.8rem); letter-spacing: .03em; line-height: .95; text-transform: uppercase; }
+        .trailer-step p { margin: 0; color: rgba(255,255,255,.9); font-size: clamp(1.05rem, 1.5vw, 1.18rem); line-height: 1.6; font-weight: 650; }
         @media (max-width: 540px) {
           .trailer-hero { padding-top: 6rem; }
           .trailer-actions .btn-primary { width: 100%; }
@@ -160,20 +132,6 @@ export default function AnimatedTrailerPitchDeck() {
             {WHAT_YOU_GET.map((item) => <li key={item}>{item}</li>)}
           </ul>
           <p className="trailer-copy">Scope and delivery schedule are tailored to each project. You can see the animation packages on the <a href="/productions">animation page</a>.</p>
-        </div>
-      </section>
-
-      <section className="trailer-section trailer-section--alt">
-        <div className="trailer-shell">
-          <h2 className="trailer-display trailer-heading">Questions</h2>
-          <div className="trailer-faqs">
-            {QUESTIONS.map((item) => (
-              <article className="trailer-faq" key={item.question}>
-                <h3>{item.question}</h3>
-                <p>{item.answer}</p>
-              </article>
-            ))}
-          </div>
         </div>
       </section>
 
