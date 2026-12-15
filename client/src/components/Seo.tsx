@@ -88,7 +88,7 @@ const ROUTE_SEO: Record<string, SeoPage> = {
   },
   "/work-with-brandon": {
     title: "Work with Brandon Patino | AI Film Academy",
-    description: "Author animation and edtech or business consulting with Brandon Patino. Inquiries go to brandon@aifilmacademy.com.",
+    description: "Animation and edtech or business consulting with Brandon Patino. Inquiries go to brandon@aifilmacademy.com.",
   },
   "/showcase": {
     title: "AI Filmmaking Showcase | AI Film Academy",
@@ -118,7 +118,7 @@ const ROUTE_SEO: Record<string, SeoPage> = {
   "/contact": {
     title: "Contact AI Film Academy | Animation and Consulting",
     description:
-      "Contact Brandon about an author animation project or edtech and business consulting. The community and course are free on Skool.",
+      "Contact Brandon about an animation project or edtech and business consulting. The community and course are free on Skool.",
   },
   "/connect": {
     title: "Connect With AI Film Academy",
@@ -151,6 +151,21 @@ const ROUTE_SEO: Record<string, SeoPage> = {
     noindex: true,
   },
 };
+
+function canonicalUrlFor(pathname: string, page: SeoPage): string {
+  const canonicalPath = page.canonicalPath ?? pathname;
+  return `${SITE_ORIGIN}${canonicalPath === "/" ? "/" : canonicalPath.replace(/\/$/, "")}`;
+}
+
+export function routeMetaDescription(pathname: string): string {
+  return getPage(pathname.split("?")[0] || "/").description;
+}
+
+export function routeStructuredData(pathname: string): string {
+  const path = pathname.split("?")[0] || "/";
+  const page = getPage(path);
+  return JSON.stringify(getStructuredData(canonicalUrlFor(path, page), page));
+}
 
 function getPage(pathname: string): SeoPage {
   if (pathname === "/work-with-us") {
@@ -293,6 +308,22 @@ function getStructuredData(canonicalUrl: string, page: SeoPage) {
     );
   }
 
+  if (canonicalUrl === `${SITE_ORIGIN}/productions`) {
+    graph.push({
+      "@type": "Service",
+      "@id": `${canonicalUrl}#service`,
+      name: page.title.replace(/\s+\|\s+AI Film Academy$/, ""),
+      description: page.description,
+      url: canonicalUrl,
+      provider: {
+        "@type": "Organization",
+        "@id": `${SITE_ORIGIN}/#organization`,
+        name: SITE_NAME,
+        url: SITE_ORIGIN,
+      },
+    });
+  }
+
   return { "@context": "https://schema.org", "@graph": graph };
 }
 
@@ -302,8 +333,7 @@ export default function Seo() {
   useEffect(() => {
     const pathname = location.split("?")[0] || "/";
     const page = getPage(pathname);
-    const canonicalPath = page.canonicalPath ?? pathname;
-    const canonicalUrl = `${SITE_ORIGIN}${canonicalPath === "/" ? "/" : canonicalPath.replace(/\/$/, "")}`;
+    const canonicalUrl = canonicalUrlFor(pathname, page);
 
     document.title = page.title;
     setMeta('meta[name="description"]', { name: "description", content: page.description });
@@ -328,7 +358,7 @@ export default function Seo() {
       structuredData.type = "application/ld+json";
       document.head.appendChild(structuredData);
     }
-    structuredData.text = JSON.stringify(getStructuredData(canonicalUrl, page));
+    structuredData.text = routeStructuredData(pathname);
 
     window.gtag?.("event", "page_view", {
       page_title: document.title,

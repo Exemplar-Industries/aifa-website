@@ -59,7 +59,7 @@ export default function Contact() {
     <main className="contact-page">
       <PageMeta
         title="Contact AI Film Academy | Animation and Consulting"
-        description="Contact Brandon about an author animation project or edtech and business consulting. The community and course are free on Skool."
+        description="Contact Brandon about an animation project or edtech and business consulting. The community and course are free on Skool."
         path="/contact"
       />
 
