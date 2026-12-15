@@ -71,7 +71,7 @@ export default function WorkWithBrandon() {
     <main className="work-page">
       <PageMeta
         title="Work with Brandon Patino | AI Film Academy"
-        description="Author animation and edtech or business consulting with Brandon Patino. Inquiries go to brandon@aifilmacademy.com."
+        description="Animation and edtech or business consulting with Brandon Patino. Inquiries go to brandon@aifilmacademy.com."
         path="/work-with-brandon"
       />
       <style>{`

@@ -432,7 +432,7 @@ const SEO_PUBLIC_PAGES: Record<string, ServerSeoPage> = {
   },
   "/work-with-brandon": {
     title: "Work with Brandon Patino | AI Film Academy",
-    description: "Author animation and edtech or business consulting with Brandon Patino. Inquiries go to brandon@aifilmacademy.com.",
+    description: "Animation and edtech or business consulting with Brandon Patino. Inquiries go to brandon@aifilmacademy.com.",
   },
   "/certification-status": {
     title: "Certification status | AI Film Academy",
@@ -495,7 +495,7 @@ const SEO_PUBLIC_PAGES: Record<string, ServerSeoPage> = {
   },
   "/contact": {
     title: "Contact AI Film Academy | Animation and Consulting",
-    description: "Contact Brandon about an author animation project or edtech and business consulting. The community and course are free on Skool.",
+    description: "Contact Brandon about an animation project or edtech and business consulting. The community and course are free on Skool.",
   },
 };
 
@@ -598,6 +598,22 @@ export function buildRouteStructuredData(canonicalUrl: string, page: ServerSeoPa
     );
   }
 
+  if (canonicalUrl === `${SEO_SITE_ORIGIN}/productions`) {
+    graph.push({
+      "@type": "Service",
+      "@id": `${canonicalUrl}#service`,
+      name: page.title.replace(/\s+\|\s+AI Film Academy$/, ""),
+      description: page.description,
+      url: canonicalUrl,
+      provider: {
+        "@type": "Organization",
+        "@id": `${SEO_SITE_ORIGIN}/#organization`,
+        name: SEO_SITE_NAME,
+        url: SEO_SITE_ORIGIN,
+      },
+    });
+  }
+
   return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
 }
 
@@ -610,7 +626,7 @@ function resolveSeoPage(pathname: string): { normalizedPath: string; page: Serve
   return { normalizedPath, page };
 }
 
-function routeSeoHead(pathname: string): string {
+export function routeSeoHead(pathname: string): string {
   const { normalizedPath, page } = resolveSeoPage(pathname);
   const canonicalPath = page.canonicalPath ?? normalizedPath;
   const canonicalUrl = `${SEO_SITE_ORIGIN}${canonicalPath === "/" ? "/" : canonicalPath}`;
