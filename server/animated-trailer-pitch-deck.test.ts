@@ -56,60 +56,6 @@ const JSON_LD = {
         ],
       },
     },
-    {
-      "@type": "FAQPage",
-      "@id": `${PAGE_URL}#faq`,
-      mainEntity: [
-        {
-          "@type": "Question",
-          name: "What is an animated pitch trailer?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "It's a short animated film, usually 2 to 3 minutes, made to pitch a story to studios, producers or publishers. It shows your characters and world in motion instead of only describing them.",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "Do I need a finished script?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "No. Your book, manuscript or series idea is enough to start. We write the trailer script together in the first stage.",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "Why do character sheets and the storyboard come before animation?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "Because they keep the characters and shots consistent. Once the designs and the storyboard are approved, the animation follows a plan you already signed off on.",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "How many revisions do I get?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "Each trailer stage gets an initial draft and two rounds of revisions, with your approval before moving forward.",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "Can I get the pitch deck without the trailer?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "The pitch deck is an optional add-on to the animated trailer, and it's designed to match the trailer. If you have a different need, tell me on the inquiry form and I'll let you know what fits.",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "How long does it take?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "It depends on the scope. I'll confirm the timeline with you before work begins.",
-          },
-        },
-      ],
-    },
   ],
 };
 
@@ -138,8 +84,16 @@ function jsonLdBlocks(html: string): unknown[] {
   return blocks;
 }
 
+function schemaTypes(value: unknown): string[] {
+  if (!value || typeof value !== "object") return [];
+  if (Array.isArray(value)) return value.flatMap(schemaTypes);
+  const record = value as Record<string, unknown>;
+  const own = typeof record["@type"] === "string" ? [record["@type"]] : [];
+  return [...own, ...Object.values(record).flatMap(schemaTypes)];
+}
+
 describe("animated trailer and pitch deck landing page", () => {
-  it("returns the studio page with the title, description, canonical, and Service plus FAQPage JSON-LD", async () => {
+  it("returns the studio page with the title, description, canonical, and Service JSON-LD", async () => {
     const response = await fetch(`${base}${PAGE_PATH}`);
     const html = await response.text();
 
@@ -160,10 +114,37 @@ describe("animated trailer and pitch deck landing page", () => {
     });
     expect(serviceGraph).toEqual(JSON_LD);
     const graph = (serviceGraph as { "@graph": Array<{ "@type": string; url?: string; "@id": string }> })["@graph"];
-    expect(graph.map((node) => node["@type"])).toEqual(["Service", "FAQPage"]);
+    expect(graph.map((node) => node["@type"])).toEqual(["Service"]);
     expect(graph[0]?.url).toBe(PAGE_URL);
     expect(graph[0]?.["@id"]).toBe(`${PAGE_URL}#service`);
-    expect(graph[1]?.["@id"]).toBe(`${PAGE_URL}#faq`);
+  });
+
+  it("keeps the Service schema and publishes no FAQPage schema", async () => {
+    const response = await fetch(`${base}${PAGE_PATH}`);
+    const html = await response.text();
+    const blocks = jsonLdBlocks(html);
+    const types = blocks.flatMap(schemaTypes);
+    const service = blocks
+      .flatMap((block) => {
+        if (!block || typeof block !== "object" || !("@graph" in block)) return [];
+        const graph = (block as { "@graph"?: unknown })["@graph"];
+        return Array.isArray(graph) ? graph : [];
+      })
+      .find((node) => (node as { "@type"?: string })["@type"] === "Service") as
+      | { "@type": string; "@id"?: string; url?: string; name?: string }
+      | undefined;
+
+    expect(response.status).toBe(200);
+    expect(service).toMatchObject({
+      "@type": "Service",
+      "@id": `${PAGE_URL}#service`,
+      name: "Animated Trailer and Pitch Deck for Studio Presentations",
+      url: PAGE_URL,
+    });
+    expect(types).toContain("Service");
+    expect(types).not.toContain("FAQPage");
+    expect(types).not.toContain("Question");
+    expect(html).not.toContain("FAQPage");
   });
 
   it("leaves the productions and work-with-brandon documents on their current titles", async () => {
@@ -221,6 +202,10 @@ describe("animated trailer and pitch deck page copy", () => {
     expect(html).toContain("free AI Film Academy community");
     expect(html).toContain('href="https://www.skool.com/aifilmacademy/about"');
     expect(html).toContain("Want to learn AI filmmaking yourself?");
+    expect(html).not.toContain(">Questions<");
+    expect(html).not.toContain("What is an animated pitch trailer?");
+    expect(html).not.toContain("Do I need a finished script?");
+    expect(html).not.toContain("trailer-faq");
     expect(html.toLowerCase()).not.toContain("lookbook");
     expect(html).not.toContain("$");
     expect(html).not.toMatch(/\b\d+\s+to\s+\d+\s+days\b/i);
