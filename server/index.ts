@@ -1080,6 +1080,28 @@ export function createApp() {
     res.redirect(301, "/work-with-brandon");
   });
 
+  // Retired consulting URL. Keep the rest of the path and the query string.
+  app.use((req, res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      next();
+      return;
+    }
+    const pathname = req.path;
+    if (pathname !== "/consulting" && !pathname.startsWith("/consulting/")) {
+      next();
+      return;
+    }
+    const suffix = pathname.slice("/consulting".length);
+    const queryAt = req.originalUrl.indexOf("?");
+    const search = queryAt === -1 ? "" : req.originalUrl.slice(queryAt);
+    const location = `/work-with-brandon${suffix}${search}`;
+    if (!location.startsWith("/work-with-brandon") || /[\u0000-\u001F\u007F]/.test(location)) {
+      next();
+      return;
+    }
+    res.redirect(301, location);
+  });
+
   // Lightweight readiness endpoint for external uptime checks.
   // No authentication, customer data, configuration, or internal details are exposed.
   app.get("/health", (_req, res) => {
