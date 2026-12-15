@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
 import PageMeta from "@/components/PageMeta";
+import { scrollToHashTarget } from "@/lib/hashScroll";
 import { deliverAifaForm } from "@/lib/formDelivery";
 import { useInquiryAntiSpam } from "@/lib/useInquiryAntiSpam";
 import { buildInquiryPayload } from "@/lib/inquiryForms";
@@ -41,6 +42,10 @@ export default function Productions() {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const { submitting, setSubmitting, honeypotField, buildAntiSpam } = useInquiryAntiSpam();
   const methodVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    scrollToHashTarget(window.location.hash, (id) => document.getElementById(id));
+  }, []);
 
   useEffect(() => {
     const video = methodVideoRef.current;
@@ -89,6 +94,7 @@ export default function Productions() {
 
       <style>{`
         .productions-page { min-height: 100vh; overflow-x: hidden; background: #080808; color: #F5F5F0; font-family: 'DM Sans', sans-serif; }
+        #production-inquiry { scroll-margin-top: 5.5rem; }
         .productions-page * { min-width: 0; box-sizing: border-box; }
         .productions-display { font-family: 'Bebas Neue', sans-serif; font-weight: 400; letter-spacing: .018em; line-height: .88; text-transform: uppercase; }
         .productions-hero { padding: clamp(7rem, 13vw, 11rem) 1.5rem clamp(5rem, 9vw, 7rem); background: radial-gradient(ellipse at 85% 6%, color-mix(in srgb, var(--afa-red) 34%, transparent), transparent 41%), linear-gradient(145deg, #090909, #090909 65%, #180606); border-bottom: 1px solid rgba(255,255,255,.1); }
