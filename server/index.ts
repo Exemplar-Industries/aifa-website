@@ -15,6 +15,8 @@ import fs from "fs";
 import { staticAssetHeaders } from "./static-cache";
 import { securityHeaders } from "./security-headers";
 import { withCrawlFallback } from "./seo-fallback";
+import { injectPrerenderedRoot, readPrerenderedPages } from "./prerender-document";
+import { normalizePublicPath } from "../shared/public-routes.ts";
 import {
   ANIMATED_TRAILER_PITCH_DECK_DESCRIPTION,
   ANIMATED_TRAILER_PITCH_DECK_JSON_LD,
@@ -507,6 +509,26 @@ const SEO_PUBLIC_PAGES: Record<string, ServerSeoPage> = {
     title: "Contact AI Film Academy | Animation and Consulting",
     description: "Contact Brandon about an animation project or edtech and business consulting. The community and course are free on Skool.",
   },
+  "/privacy": {
+    title: "Privacy Policy | AI Film Academy",
+    description: "Review the AI Film Academy privacy policy.",
+    noindex: true,
+  },
+  "/terms": {
+    title: "Terms of Service | AI Film Academy",
+    description: "Review the AI Film Academy terms of service.",
+    noindex: true,
+  },
+  "/refund-policy": {
+    title: "Refund Policy | AI Film Academy",
+    description: "The AI Film Academy community and course are free to join, so there is nothing to refund for joining.",
+    noindex: true,
+  },
+  "/membership/success": {
+    title: "Join the community | AI Film Academy",
+    description: "The AI Film Academy community and course are free to join on Skool.",
+    noindex: true,
+  },
 };
 
 function escapeSeoHtml(value: string): string {
@@ -703,16 +725,36 @@ function isSpaDocumentPath(pathname: string): boolean {
   return false;
 }
 
-/** Serves the React shell with this request's title, canonical, and JSON-LD already in the HTML. */
-export function attachSpaDocuments(app: express.Express, indexTemplate: string): void {
+/** Serves the React shell with this request's title, canonical, JSON-LD, and prerendered body already in the HTML. */
+export function attachSpaDocuments(
+  app: express.Express,
+  indexTemplate: string,
+  prerendered: ReadonlyMap<string, string> = new Map(),
+): void {
   app.get("*", (req, res) => {
+    if (req.path.length > 1 && req.path.endsWith("/") && isSpaDocumentPath(req.path)) {
+      const normalized = normalizePublicPath(req.path);
+      const queryAt = req.originalUrl.indexOf("?");
+      const query = queryAt === -1 ? "" : req.originalUrl.slice(queryAt);
+      const location = `${normalized}${query}`;
+      if (normalized.startsWith("/") && !normalized.startsWith("//") && !/[\u0000-\u001F\u007F]/.test(location)) {
+        res.redirect(301, location);
+        return;
+      }
+    }
     const known = isSpaDocumentPath(req.path);
     const withHead = indexTemplate.replace(
       /<!-- AIFA_SEO_HEAD_START -->[\s\S]*?<!-- AIFA_SEO_HEAD_END -->/,
       `<!-- AIFA_SEO_HEAD_START -->\n    ${routeSeoHead(req.path)}\n    <!-- AIFA_SEO_HEAD_END -->`
     );
     const { page: seoPage } = resolveSeoPage(req.path);
-    const pageHtml = known && !seoPage.noindex ? withCrawlFallback(withHead, seoPage) : withHead;
+    const normalized = normalizePublicPath(req.path);
+    const markup = prerendered.get(normalized) ?? (known ? undefined : prerendered.get("/404"));
+    const pageHtml = markup
+      ? injectPrerenderedRoot(withHead, markup)
+      : known && !seoPage.noindex
+        ? withCrawlFallback(withHead, seoPage)
+        : withHead;
     res.status(known ? 200 : 404).type("html").send(pageHtml);
   });
 }
@@ -1210,12 +1252,13 @@ async function startServer() {
 
   const indexTemplatePath = path.join(staticPath, "index.html");
   const indexTemplate = await fs.promises.readFile(indexTemplatePath, "utf8");
+  const prerendered = await readPrerenderedPages(path.resolve(path.dirname(staticPath), "prerender.json"));
 
   // Keep asset responses static, while route documents receive canonical metadata before JavaScript executes.
   app.use(express.static(staticPath, { index: false, setHeaders: staticAssetHeaders }));
 
-  // Indexable pages also get a plain-HTML heading, summary and links for crawlers that do not run JavaScript.
-  attachSpaDocuments(app, indexTemplate);
+  // Public routes also get the rendered page in #root so clients that do not run JavaScript see the copy.
+  attachSpaDocuments(app, indexTemplate, prerendered);
 
 
   const port = process.env.PORT || 3000;
