@@ -3,10 +3,15 @@
  *
  * AFFILIATE FLOW:
  * 1. Creator's ad → aifilmacademy.com?ref=<their_ref_code>
- * 2. This context reads ?ref= from URL synchronously on init (no render delay)
+ * 2. After hydration, this context reads ?ref= from the URL
  * 3. useSkoolUrl() returns Skool URL with ref appended → creator gets credit
  * 4. trackCtaClick() fires a Meta Pixel Lead event with ref data
  *    so Meta knows which creator's ad drove the join click. The community is free, so no price is sent.
+ *
+ * The first render stays on the bare Skool URL so it matches prerendered HTML,
+ * which is produced with no browser and therefore no ref. Reading the ref during
+ * that render would hydrate a different href than the server wrote, and React
+ * leaves the server href in the DOM.
  *
  * CONTRACTOR REF CODES (from TEAM_Full_Contractor_Database):
  * cf768b4a74b447ed9248d18863689820 → Bruno Saki
@@ -16,7 +21,7 @@
  * f5511ea8e89d4136b8b9514927c5c4c0 → Gentrit Brahimi
  */
 
-import { createContext, useContext, useCallback, ReactNode } from "react";
+import { createContext, useContext, useCallback, useLayoutEffect, useState, ReactNode } from "react";
 
 const BASE_SKOOL_URL = "https://www.skool.com/aifilmacademy/about";
 const SESSION_KEY = "aifa_ref";
@@ -30,12 +35,10 @@ declare global {
 }
 
 /**
- * Resolve the ref code synchronously — called once at module load time.
+ * Resolve the ref code from the current page.
  * Priority: URL param → sessionStorage → window._aifaRef (set by pixel script)
- * This ensures the correct URL is available on the very first render,
- * with no flash of the wrong link.
  */
-function resolveRefCode(): string | null {
+function resolveAffiliateRef(): string | null {
   try {
     const urlRef = new URLSearchParams(window.location.search).get("ref");
     if (urlRef) {
@@ -46,16 +49,14 @@ function resolveRefCode(): string | null {
     if (sessionRef) return sessionRef;
     if (window._aifaRef) return window._aifaRef;
   } catch {
-    // SSR / restricted environments — fail silently
+    // Restricted storage — fail silently
   }
   return null;
 }
 
-// Resolved once at module init — stable for the lifetime of the page
-const RESOLVED_REF = resolveRefCode();
-const RESOLVED_SKOOL_URL = RESOLVED_REF
-  ? `${BASE_SKOOL_URL}?ref=${RESOLVED_REF}`
-  : BASE_SKOOL_URL;
+function skoolUrlFor(refCode: string | null): string {
+  return refCode ? `${BASE_SKOOL_URL}?ref=${refCode}` : BASE_SKOOL_URL;
+}
 
 interface AffiliateLinkContextType {
   refCode: string | null;
@@ -64,12 +65,18 @@ interface AffiliateLinkContextType {
 }
 
 const AffiliateLinkContext = createContext<AffiliateLinkContextType>({
-  refCode: RESOLVED_REF,
-  skoolUrl: RESOLVED_SKOOL_URL,
+  refCode: null,
+  skoolUrl: BASE_SKOOL_URL,
   trackCtaClick: () => {},
 });
 
 export function AffiliateLinkProvider({ children }: { children: ReactNode }) {
+  const [refCode, setRefCode] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    setRefCode(resolveAffiliateRef());
+  }, []);
+
   /**
    * Call this when user clicks any "Join" CTA button.
    * Fires a Meta Pixel Lead event with affiliate data.
@@ -80,18 +87,18 @@ export function AffiliateLinkProvider({ children }: { children: ReactNode }) {
     if (typeof window.fbq === "function") {
       window.fbq("track", "Lead", {
         content_name: ctaLabel,
-        content_category: RESOLVED_REF ? "affiliate_cta" : "organic_cta",
+        content_category: refCode ? "affiliate_cta" : "organic_cta",
         // Attach ref code so you can filter by creator in Meta Events Manager
-        ...(RESOLVED_REF && { content_ids: [RESOLVED_REF] }),
+        ...(refCode && { content_ids: [refCode] }),
       });
     }
-  }, []);
+  }, [refCode]);
 
   return (
     <AffiliateLinkContext.Provider
       value={{
-        refCode: RESOLVED_REF,
-        skoolUrl: RESOLVED_SKOOL_URL,
+        refCode,
+        skoolUrl: skoolUrlFor(refCode),
         trackCtaClick,
       }}
     >
