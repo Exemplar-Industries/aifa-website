@@ -7,6 +7,7 @@ import { useInquiryAntiSpam } from "@/lib/useInquiryAntiSpam";
 import { buildInquiryPayload } from "@/lib/inquiryForms";
 import { InquiryIdentityFields, LearnerRedirectNote, MasterInquiryFields } from "@/components/SharedInquiryFields";
 import Turnstile from "@/components/Turnstile";
+import { ANIMATED_TRAILER_PITCH_DECK_PATH } from "@shared/animated-trailer-pitch-deck";
 
 const HOW_WE_DO_IT = [
   {
@@ -184,6 +185,7 @@ export default function Productions() {
           <h1 className="productions-display productions-title"><span>Done For You</span> Productions.</h1>
           <p className="productions-hero-copy">Work with our in house studio on author animation, from the brief through the final piece.</p>
           <p className="productions-hero-copy">Production, workshops, and consulting now start on <a href="/work-with-brandon" style={{ color: "var(--afa-red)", textDecoration: "underline" }}>Work with Brandon</a>. This page keeps the production steps.</p>
+          <p className="productions-hero-copy"><a href={ANIMATED_TRAILER_PITCH_DECK_PATH} style={{ color: "var(--afa-red)", textDecoration: "underline" }}>See the animation trailer and pitch deck</a></p>
           <div className="productions-actions">
             <a className="productions-primary" href="#production-inquiry">Request a Custom Production <Send size={19} /></a>
           </div>

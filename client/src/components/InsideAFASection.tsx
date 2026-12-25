@@ -2,6 +2,8 @@
  * AI Film Academy - Homepage creative system section
  */
 
+import { ANIMATED_TRAILER_PITCH_DECK_PATH } from "@shared/animated-trailer-pitch-deck";
+
 type CardVisual =
   | { type: "image"; src: string; alt: string; fit?: "cover" | "contain" }
   | { type: "video"; src: string; poster: string; alt: string };
@@ -65,9 +67,14 @@ export default function InsideAFASection() {
             <p className="mt-5 text-[1.02rem] font-semibold leading-7 text-white/90">
               Need an animated trailer or pitch deck for your book?
             </p>
-            <a href="/productions" className="mt-2 inline-flex border-b border-[var(--afa-red)] pb-0.5 text-[1.02rem] font-semibold text-white transition-colors hover:text-[var(--afa-red)]">
-              See our animation services
-            </a>
+            <div className="flex flex-col items-center">
+              <a href="/productions" className="mt-2 inline-flex border-b border-[var(--afa-red)] pb-0.5 text-[1.02rem] font-semibold text-white transition-colors hover:text-[var(--afa-red)]">
+                See our animation services
+              </a>
+              <a href={ANIMATED_TRAILER_PITCH_DECK_PATH} className="mt-2 inline-flex border-b border-[var(--afa-red)] pb-0.5 text-[1.02rem] font-semibold text-white transition-colors hover:text-[var(--afa-red)]">
+                See the animation trailer and pitch deck
+              </a>
+            </div>
           </div>
         </div>
 
