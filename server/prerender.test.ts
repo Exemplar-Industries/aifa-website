@@ -117,6 +117,10 @@ describe("prerendered public documents", () => {
     expect(text).toContain("Your Privacy Choices");
     expect(text).toContain("Last updated: November 18, 2026");
     expect(text).toContain("brandon@aifilmacademy.com");
+    expect(text).toContain(
+      "These include Skool for the free community, email providers to deliver forms, training, notices, and member communications, and hosting and infrastructure providers to run the website.",
+    );
+    expect(text).not.toContain("n8n workflows");
     expect(html).toContain("<title>Privacy Policy | AI Film Academy</title>");
     expect(html).toContain('<meta name="robots" content="noindex,follow" />');
     expect(html).toContain('background:#080808');

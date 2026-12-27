@@ -17,7 +17,7 @@ const PRIVACY_SECTIONS = [
   },
   {
     title: "Community and Service Providers",
-    body: "We use service providers to operate the business. These include Skool for the free community, n8n workflows and email providers to deliver forms, training, notices, and member communications, and hosting and infrastructure providers to run the website. If a custom service or an earlier course payment used a payment provider, that provider handles the payment under its own terms. These providers process information only as needed to provide their services, subject to their own privacy terms and applicable agreements.",
+    body: "We use service providers to operate the business. These include Skool for the free community, email providers to deliver forms, training, notices, and member communications, and hosting and infrastructure providers to run the website. If a custom service or an earlier course payment used a payment provider, that provider handles the payment under its own terms. These providers process information only as needed to provide their services, subject to their own privacy terms and applicable agreements.",
   },
   {
     title: "Advertising and Website Analytics",
