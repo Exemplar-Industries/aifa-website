@@ -1,0 +1,38 @@
+# Grouped weekly version updates for the ecosystems this repo uses:
+# npm (package.json + pnpm-lock.yaml) and GitHub Actions.
+# Security updates still run when GitHub publishes an advisory; grouping
+# only batches those pull requests. This file does not change Node,
+# dependency versions, lockfiles, or application code.
+
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      npm-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      github-actions-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
