@@ -1,7 +1,9 @@
 import path from "path";
 import { defineConfig } from "vitest/config";
+import { viteBuildDefines } from "./shared/build-year.ts";
 
 export default defineConfig({
+  define: viteBuildDefines(),
   esbuild: {
     jsx: "automatic",
   },
