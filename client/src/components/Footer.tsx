@@ -103,7 +103,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-12 flex flex-col gap-3 border-t border-white/15 pt-7 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[0.94rem] text-white/72">© {new Date().getFullYear()} AI Film Academy. All rights reserved.</p>
+          <p className="text-[0.94rem] text-white/72">© {__BUILD_YEAR__} AI Film Academy. All rights reserved.</p>
           <p className="text-[0.94rem] font-semibold tracking-[0.04em] text-white/72">Create. Improve. Build.</p>
         </div>
       </div>
