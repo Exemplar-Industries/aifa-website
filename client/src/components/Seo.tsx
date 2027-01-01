@@ -388,13 +388,16 @@ export default function Seo() {
 
       const label = (element.textContent || "").replace(/\s+/g, " ").trim();
       const href = element instanceof HTMLAnchorElement ? element.href : "";
-      const path = href ? new URL(href, window.location.origin).pathname : "";
+      const destination = href ? new URL(href, window.location.origin) : null;
+      const path = destination?.pathname ?? "";
       let eventName = "";
       const params: Record<string, string> = { cta_text: label };
 
       if (path === "/membership" || href.startsWith("https://www.skool.com/aifilmacademy/about")) eventName = "aifa_membership_cta_click";
       else if (path === "/free-video-training") eventName = "aifa_free_training_click";
-      else if (path === "/contact" || path === "/work-with-us") eventName = "aifa_contact_cta_click";
+      else if (path === "/contact" || path === "/work-with-us" || path === "/work-with-brandon") eventName = "aifa_contact_cta_click";
+      else if (destination?.hash === "#production-inquiry" && path === window.location.pathname) eventName = "aifa_contact_cta_click";
+      else if (destination && (destination.hostname === "calendly.com" || destination.hostname === "www.calendly.com")) eventName = "aifa_booking_cta_click";
       else if (path === "/productions") eventName = "aifa_production_cta_click";
       else if (path === "/certification") eventName = "aifa_certification_cta_click";
 
